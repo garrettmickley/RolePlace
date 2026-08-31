@@ -3,6 +3,47 @@
 defined( 'ABSPATH' ) || exit;
 
 final class RolePlace_Character_Requests {
+	public static function register(): void {
+		add_action( 'admin_menu', array( self::class, 'menu' ) );
+		add_action( 'admin_post_roleplace_character_request', array( self::class, 'handle_create' ) );
+		add_action( 'admin_post_roleplace_character_request_cancel', array( self::class, 'handle_cancel' ) );
+		add_action( 'admin_post_roleplace_character_request_moderate', array( self::class, 'handle_moderate' ) );
+	}
+
+	public static function menu(): void {
+		add_management_page( __( 'RolePlace Character Requests', 'roleplace' ), __( 'RolePlace Character Requests', 'roleplace' ), 'roleplace_moderate', 'roleplace-character-requests', array( self::class, 'render_admin' ) );
+	}
+
+	public static function render_admin(): void {
+		if ( ! RolePlace_Authorization::can_moderate() ) wp_die( esc_html__( 'You are not allowed to manage Character requests.', 'roleplace' ), '', array( 'response' => 403 ) );
+		global $wpdb;
+		$table = RolePlace_Installer::tables()['character_requests'];
+		$characters = RolePlace_Installer::tables()['characters'];
+		$rows = $wpdb->get_results( "SELECT r.*, c.name AS character_name FROM `$table` r INNER JOIN `$characters` c ON c.id = r.character_id WHERE r.status = 'open' ORDER BY r.created_at ASC, r.id ASC LIMIT 100" );
+		?><div class="wrap"><h1><?php esc_html_e( 'RolePlace Character Requests', 'roleplace' ); ?></h1><table class="widefat striped"><thead><tr><th><?php esc_html_e( 'Character', 'roleplace' ); ?></th><th><?php esc_html_e( 'Request', 'roleplace' ); ?></th><th><?php esc_html_e( 'Participant note', 'roleplace' ); ?></th><th><?php esc_html_e( 'Moderation', 'roleplace' ); ?></th></tr></thead><tbody><?php foreach ( (array) $rows as $row ) : ?><tr><td><?php echo esc_html( $row->character_name ); ?></td><td><?php echo esc_html( 'rename' === $row->request_type ? sprintf( __( 'Rename to %s', 'roleplace' ), $row->requested_name ) : __( 'Retire', 'roleplace' ) ); ?></td><td><?php echo esc_html( (string) $row->participant_note ); ?></td><td><form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"><input type="hidden" name="action" value="roleplace_character_request_moderate"><input type="hidden" name="request_uuid" value="<?php echo esc_attr( $row->request_uuid ); ?>"><input type="hidden" name="expected_version" value="<?php echo esc_attr( (string) $row->version ); ?>"><input type="hidden" name="command_uuid" value="<?php echo esc_attr( wp_generate_uuid4() ); ?>"><?php wp_nonce_field( 'roleplace_character_request_moderate' ); ?><label><?php esc_html_e( 'Public reason', 'roleplace' ); ?> <input name="public_reason" maxlength="500" required></label> <label><?php esc_html_e( 'Private note', 'roleplace' ); ?> <input name="private_note" maxlength="2000"></label> <button class="button button-primary" name="moderation_action" value="approve"><?php esc_html_e( 'Approve', 'roleplace' ); ?></button> <button class="button" name="moderation_action" value="reject"><?php esc_html_e( 'Reject', 'roleplace' ); ?></button></form></td></tr><?php endforeach; ?></tbody></table></div><?php
+	}
+
+	public static function handle_create(): void {
+		self::authorize_post( 'roleplace_character_request' );
+		$result = self::create( self::post_text( 'request_type', true ), self::post_text( 'requested_name' ), self::post_text( 'participant_note' ), self::post_text( 'request_uuid', true ), self::post_text( 'command_uuid', true ) );
+		self::confirmation( $result, __( 'Character request submitted.', 'roleplace' ) );
+	}
+
+	public static function handle_cancel(): void {
+		self::authorize_post( 'roleplace_character_request_cancel' );
+		$result = self::cancel( self::post_text( 'request_uuid', true ), isset( $_POST['expected_version'] ) ? absint( $_POST['expected_version'] ) : 0, self::post_text( 'command_uuid', true ) );
+		self::confirmation( $result, __( 'Character request cancelled.', 'roleplace' ) );
+	}
+
+	public static function handle_moderate(): void {
+		if ( ! RolePlace_Authorization::can_moderate() || ! check_admin_referer( 'roleplace_character_request_moderate' ) ) wp_die( esc_html__( 'The request was not authorized.', 'roleplace' ), '', array( 'response' => 403 ) );
+		$action = self::post_text( 'moderation_action', true );
+		$args = array( self::post_text( 'request_uuid', true ), isset( $_POST['expected_version'] ) ? absint( $_POST['expected_version'] ) : 0, self::post_text( 'public_reason' ), self::post_text( 'private_note' ), self::post_text( 'command_uuid', true ) );
+		$result = 'approve' === $action ? self::approve( ...$args ) : ( 'reject' === $action ? self::reject( ...$args ) : false );
+		$status = is_array( $result ) ? (string) ( $result['state'] ?? 'failed' ) : 'failed';
+		wp_safe_redirect( add_query_arg( 'roleplace_result', $status, admin_url( 'tools.php?page=roleplace-character-requests' ) ) );
+		exit;
+	}
 	public static function create( string $request_type, string $requested_name, string $participant_note, string $request_uuid, string $command_uuid ): array|false {
 		global $wpdb;
 		if ( ! RolePlace_Authorization::can_participate() || ! in_array( $request_type, array( 'rename', 'retire' ), true ) || ! self::valid_uuid( $request_uuid ) || ! self::valid_uuid( $command_uuid ) || strlen( $participant_note ) > 1000 ) {
@@ -218,4 +259,13 @@ final class RolePlace_Character_Requests {
 	private static function lower( string $value ): string { return function_exists( 'mb_strtolower' ) ? mb_strtolower( $value, 'UTF-8' ) : strtolower( $value ); }
 	private static function length( string $value ): int { return function_exists( 'mb_strlen' ) ? mb_strlen( $value, 'UTF-8' ) : strlen( $value ); }
 	private static function valid_uuid( string $value ): bool { return 1 === preg_match( '/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $value ); }
+	private static function authorize_post( string $action ): void { if ( ! RolePlace_Authorization::can_participate() || ! check_admin_referer( $action ) ) wp_die( esc_html__( 'The Character request was not authorized.', 'roleplace' ), '', array( 'response' => 403 ) ); }
+	private static function post_text( string $key, bool $key_value = false ): string { $value = isset( $_POST[ $key ] ) && is_string( $_POST[ $key ] ) ? wp_unslash( $_POST[ $key ] ) : ''; return $key_value ? sanitize_key( $value ) : sanitize_textarea_field( $value ); }
+	private static function confirmation( array|false $result, string $success ): void {
+		nocache_headers();
+		header( 'Cache-Control: private, no-store, no-cache, must-revalidate, max-age=0', true );
+		$message = is_array( $result ) && 'completed' === ( $result['state'] ?? '' ) ? $success : __( 'The Character request could not be completed. No conversation was consumed.', 'roleplace' );
+		$link = RolePlace_Settings::page_id() ? get_permalink( RolePlace_Settings::page_id() ) : home_url( '/' );
+		wp_die( '<p>' . esc_html( $message ) . '</p><p><a href="' . esc_url( $link ) . '">' . esc_html__( 'Return to the Place', 'roleplace' ) . '</a></p>', esc_html__( 'RolePlace Character Request', 'roleplace' ), array( 'response' => 200 ) );
+	}
 }

@@ -3,6 +3,33 @@
 defined( 'ABSPATH' ) || exit;
 
 final class RolePlace_Characters {
+	public static function register(): void {
+		add_action( 'admin_menu', array( self::class, 'menu' ) );
+		add_action( 'admin_post_roleplace_character_moderate', array( self::class, 'handle_moderate' ) );
+	}
+
+	public static function menu(): void {
+		add_management_page( __( 'RolePlace Characters', 'roleplace' ), __( 'RolePlace Characters', 'roleplace' ), 'roleplace_moderate', 'roleplace-characters', array( self::class, 'render_admin' ) );
+	}
+
+	public static function render_admin(): void {
+		if ( ! RolePlace_Authorization::can_moderate() ) wp_die( esc_html__( 'You are not allowed to manage Characters.', 'roleplace' ), '', array( 'response' => 403 ) );
+		global $wpdb;
+		$table = RolePlace_Installer::tables()['characters'];
+		$rows = $wpdb->get_results( "SELECT * FROM `$table` WHERE status = 'active' ORDER BY name_key ASC, id ASC LIMIT 100" );
+		?><div class="wrap"><h1><?php esc_html_e( 'RolePlace Characters', 'roleplace' ); ?></h1><table class="widefat striped"><thead><tr><th><?php esc_html_e( 'Character', 'roleplace' ); ?></th><th><?php esc_html_e( 'Moderation', 'roleplace' ); ?></th></tr></thead><tbody><?php foreach ( (array) $rows as $row ) : ?><tr><td><?php echo esc_html( $row->name ); ?></td><td><form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"><input type="hidden" name="action" value="roleplace_character_moderate"><input type="hidden" name="character_uuid" value="<?php echo esc_attr( $row->uuid ); ?>"><input type="hidden" name="expected_version" value="<?php echo esc_attr( (string) $row->version ); ?>"><input type="hidden" name="command_uuid" value="<?php echo esc_attr( wp_generate_uuid4() ); ?>"><?php wp_nonce_field( 'roleplace_character_moderate' ); ?><label><?php esc_html_e( 'New name', 'roleplace' ); ?> <input name="new_name" maxlength="80"></label> <label><?php esc_html_e( 'Public reason', 'roleplace' ); ?> <input name="public_reason" maxlength="500" required></label> <label><?php esc_html_e( 'Private note', 'roleplace' ); ?> <input name="private_note" maxlength="2000"></label> <button class="button" name="moderation_action" value="rename"><?php esc_html_e( 'Rename', 'roleplace' ); ?></button> <button class="button" name="moderation_action" value="retire"><?php esc_html_e( 'Retire', 'roleplace' ); ?></button></form></td></tr><?php endforeach; ?></tbody></table></div><?php
+	}
+
+	public static function handle_moderate(): void {
+		if ( ! RolePlace_Authorization::can_moderate() || ! check_admin_referer( 'roleplace_character_moderate' ) ) wp_die( esc_html__( 'The Character action was not authorized.', 'roleplace' ), '', array( 'response' => 403 ) );
+		$post = static fn( string $key ): string => isset( $_POST[ $key ] ) && is_string( $_POST[ $key ] ) ? sanitize_textarea_field( wp_unslash( $_POST[ $key ] ) ) : '';
+		$action = sanitize_key( $post( 'moderation_action' ) );
+		$common = array( $post( 'character_uuid' ), isset( $_POST['expected_version'] ) ? absint( $_POST['expected_version'] ) : 0 );
+		$result = 'rename' === $action ? self::rename( ...array_merge( $common, array( $post( 'new_name' ), $post( 'public_reason' ), $post( 'private_note' ), $post( 'command_uuid' ) ) ) ) : ( 'retire' === $action ? self::retire( ...array_merge( $common, array( $post( 'public_reason' ), $post( 'private_note' ), $post( 'command_uuid' ) ) ) ) : false );
+		$status = is_array( $result ) ? (string) ( $result['state'] ?? 'failed' ) : 'failed';
+		wp_safe_redirect( add_query_arg( 'roleplace_result', $status, admin_url( 'tools.php?page=roleplace-characters' ) ) );
+		exit;
+	}
 	public static function rename( string $character_uuid, int $expected_version, string $name, string $public_reason, string $private_note, string $command_uuid, string $source = 'moderation' ): array|false {
 		$name = self::normalize_name( $name );
 		if ( ! RolePlace_Authorization::can_moderate() || ! self::valid_uuid( $command_uuid ) || '' === $name || self::length( $name ) > 80 || '' === trim( $public_reason ) || strlen( $public_reason ) > 500 || strlen( $private_note ) > 2000 ) {

@@ -159,6 +159,7 @@ final class RolePlace_Blocks {
 					</p>
 					<button type="submit"><?php esc_html_e( 'Continue', 'roleplace' ); ?></button>
 				</form>
+				<?php echo self::character_request_forms( $result->character ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 			<?php endif; ?>
 		</section>
 		<?php
@@ -169,5 +170,25 @@ final class RolePlace_Blocks {
 		return current_user_can( 'roleplace_manage_settings' )
 			? '<div class="roleplace roleplace--inert"><p>' . esc_html__( 'This RolePlace block is inert here. Only the configured published Place page can advance conversation.', 'roleplace' ) . '</p></div>'
 			: '';
+	}
+
+	private static function character_request_forms( object $character ): string {
+		global $wpdb;
+		$table = RolePlace_Installer::tables()['character_requests'];
+		$open = $wpdb->get_results( $wpdb->prepare( "SELECT request_uuid, request_type, requested_name, version FROM `$table` WHERE character_id = %d AND status = 'open' ORDER BY created_at ASC, id ASC", $character->id ) );
+		ob_start();
+		?>
+		<details class="roleplace-character-requests"><summary><?php esc_html_e( 'Character changes', 'roleplace' ); ?></summary>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="roleplace-form">
+				<input type="hidden" name="action" value="roleplace_character_request"><input type="hidden" name="request_uuid" value="<?php echo esc_attr( wp_generate_uuid4() ); ?>"><input type="hidden" name="command_uuid" value="<?php echo esc_attr( wp_generate_uuid4() ); ?>"><?php wp_nonce_field( 'roleplace_character_request' ); ?>
+				<p><label><?php esc_html_e( 'Request type', 'roleplace' ); ?> <select name="request_type"><option value="rename"><?php esc_html_e( 'Rename', 'roleplace' ); ?></option><option value="retire"><?php esc_html_e( 'Retire', 'roleplace' ); ?></option></select></label></p>
+				<p><label><?php esc_html_e( 'Requested name (for rename)', 'roleplace' ); ?> <input name="requested_name" maxlength="80"></label></p>
+				<p><label><?php esc_html_e( 'Note to the Host', 'roleplace' ); ?><br><textarea name="participant_note" maxlength="1000" rows="2"></textarea></label></p>
+				<button type="submit"><?php esc_html_e( 'Submit request', 'roleplace' ); ?></button>
+			</form>
+			<?php foreach ( (array) $open as $request ) : ?><form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"><input type="hidden" name="action" value="roleplace_character_request_cancel"><input type="hidden" name="request_uuid" value="<?php echo esc_attr( $request->request_uuid ); ?>"><input type="hidden" name="expected_version" value="<?php echo esc_attr( (string) $request->version ); ?>"><input type="hidden" name="command_uuid" value="<?php echo esc_attr( wp_generate_uuid4() ); ?>"><?php wp_nonce_field( 'roleplace_character_request_cancel' ); ?><button type="submit"><?php echo esc_html( sprintf( __( 'Cancel %s request', 'roleplace' ), $request->request_type ) ); ?></button></form><?php endforeach; ?>
+		</details>
+		<?php
+		return (string) ob_get_clean();
 	}
 }
