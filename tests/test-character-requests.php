@@ -78,4 +78,19 @@ class RolePlace_Character_Requests_Test extends WP_UnitTestCase {
 		$this->assertNull( $row->open_guard );
 		$this->assertSame( 2, (int) $row->version );
 	}
+
+	public function test_assignment_keeps_request_open_and_increments_version(): void {
+		global $wpdb;
+		wp_set_current_user( $this->owner_id );
+		$request_uuid = wp_generate_uuid4();
+		RolePlace_Character_Requests::create( 'retire', '', '', $request_uuid, wp_generate_uuid4() );
+		wp_set_current_user( $this->moderator_id );
+		$result = RolePlace_Character_Requests::assign( $request_uuid, 1, $this->moderator_id, wp_generate_uuid4() );
+		$this->assertSame( 'completed', $result['state'] );
+		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT status, open_guard, version, assigned_user_id FROM `' . RolePlace_Installer::tables()['character_requests'] . '` WHERE request_uuid = %s', $request_uuid ) );
+		$this->assertSame( 'open', $row->status );
+		$this->assertSame( 1, (int) $row->open_guard );
+		$this->assertSame( 2, (int) $row->version );
+		$this->assertSame( $this->moderator_id, (int) $row->assigned_user_id );
+	}
 }
