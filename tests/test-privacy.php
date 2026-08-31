@@ -66,4 +66,19 @@ class RolePlace_Privacy_Test extends WP_UnitTestCase {
 		$this->assertNotEmpty( $wpdb->get_var( "SELECT event_uuid FROM `{$t['audit_events']}` WHERE event_type = 'privacy.moderator_note_review_required' ORDER BY id DESC LIMIT 1" ) );
 		$this->assertTrue( RolePlace_Privacy::erase( 'erase@example.test', 1 )['items_removed'] );
 	}
+
+	public function test_wordpress_delete_user_hook_anonymizes_instead_of_deleting_character(): void {
+		global $wpdb;
+		$t = RolePlace_Installer::tables();
+		$user_id = self::factory()->user->create( array( 'user_email' => 'delete-hook@example.test' ) );
+		$now = gmdate( 'Y-m-d H:i:s' );
+		$uuid = wp_generate_uuid4();
+		$wpdb->insert( $t['characters'], array( 'uuid' => $uuid, 'user_id' => $user_id, 'active_user_id' => $user_id, 'name' => 'Delete Hook', 'name_key' => 'delete hook', 'status' => 'active', 'version' => 1, 'created_at' => $now, 'updated_at' => $now ) );
+		RolePlace_Plugin::delete_user( $user_id );
+		$row = $wpdb->get_row( $wpdb->prepare( "SELECT user_id, status, anonymized_at FROM `{$t['characters']}` WHERE uuid = %s", $uuid ) );
+		$this->assertNotNull( $row );
+		$this->assertNotSame( (string) $user_id, (string) $row->user_id );
+		$this->assertSame( 'retired', $row->status );
+		$this->assertNotNull( $row->anonymized_at );
+	}
 }

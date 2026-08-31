@@ -18,7 +18,7 @@ final class RolePlace_Plugin {
 		RolePlace_Privacy::register();
 		add_action( 'template_redirect', array( self::$coordinator, 'prepare' ), 1 );
 		add_filter( 'wp_speculation_rules_href_exclude_paths', array( self::class, 'exclude_place_from_speculation' ), 10, 2 );
-		add_action( 'deleted_user', array( self::class, 'deleted_user' ) );
+		add_action( 'delete_user', array( self::class, 'delete_user' ) );
 	}
 
 	public static function find_required_blocks( string $content ): array {
@@ -53,14 +53,10 @@ final class RolePlace_Plugin {
 		return array_values( array_unique( $paths ) );
 	}
 
-	public static function deleted_user( int $user_id ): void {
-		global $wpdb;
-		$tables       = RolePlace_Installer::tables();
-		$character_id = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM `{$tables['characters']}` WHERE user_id = %d", $user_id ) );
-		if ( null === $character_id ) {
-			return;
+	public static function delete_user( int $user_id ): void {
+		$user = get_userdata( $user_id );
+		if ( $user && is_email( $user->user_email ) ) {
+			RolePlace_Privacy::erase( $user->user_email, 1 );
 		}
-		$wpdb->delete( $tables['presence'], array( 'character_id' => (int) $character_id ), array( '%d' ) );
-		$wpdb->delete( $tables['characters'], array( 'id' => (int) $character_id ), array( '%d' ) );
 	}
 }
