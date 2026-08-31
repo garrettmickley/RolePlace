@@ -31,7 +31,7 @@ final class RolePlace_Audit {
 			'after_state' => self::json( $event['after_state'] ?? null ),
 			'created_at' => $now,
 		);
-		$formats = array( '%s', '%s', '%d', '%d', '%s', '%s', '%d', '%s', '%d', '%s', '%d', '%s', '%s', '%s', '%s', '%s' );
+		$formats = array( '%s', '%s', '%d', '%d', '%s', '%s', '%s', '%d', '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%s' );
 		$previous_suppression = $wpdb->suppress_errors( true );
 		$inserted = $wpdb->insert( $table, $values, $formats );
 		$wpdb->suppress_errors( $previous_suppression );

@@ -16,6 +16,10 @@ class RolePlace_Audit_Test extends WP_UnitTestCase {
 		$this->assertInstanceOf( stdClass::class, $first );
 		$this->assertInstanceOf( stdClass::class, $second );
 		$this->assertNotSame( $first->event_uuid, $second->event_uuid );
+		$this->assertSame( 'request.approved', $first->event_type );
+		$this->assertSame( 'request', $first->subject_type );
+		$this->assertSame( 'character.renamed', $second->event_type );
+		$this->assertSame( 'character', $second->subject_type );
 		$this->assertCount( 2, RolePlace_Audit::for_command( $command ) );
 		$this->assertSame( $first->event_uuid, RolePlace_Audit::record( array( 'command_uuid' => $command, 'place_id' => 1, 'actor_type' => 'moderator', 'event_type' => 'request.approved', 'subject_type' => 'request', 'subject_uuid' => $request_uuid, 'ordinal' => 0 ) )->event_uuid );
 	}
