@@ -75,6 +75,111 @@ class RolePlace_Concurrency_Test extends WP_UnitTestCase {
 		$cleanup->close();
 	}
 
+	public function test_request_approval_serializes_against_direct_character_moderation(): void {
+		$this->require_async_mysqli();
+		global $wpdb;
+		$tables = RolePlace_Installer::tables();
+		$place_id = (int) $wpdb->get_var( "SELECT id FROM `{$tables['places']}` ORDER BY id ASC LIMIT 1" );
+		$user_id = 889100;
+		$now = gmdate( 'Y-m-d H:i:s' );
+		$character_uuid = wp_generate_uuid4();
+		$request_uuid = wp_generate_uuid4();
+		$setup = $this->connection();
+		$setup->query( "DELETE FROM `{$tables['character_requests']}` WHERE requesting_user_id = $user_id" );
+		$setup->query( "DELETE FROM `{$tables['characters']}` WHERE user_id = $user_id" );
+		$this->assertTrue( $setup->query( "INSERT INTO `{$tables['user_guards']}` (user_id, created_at, updated_at) VALUES ($user_id, '$now', '$now') ON DUPLICATE KEY UPDATE updated_at = VALUES(updated_at)" ) );
+		$this->assertTrue( $setup->query( "INSERT INTO `{$tables['characters']}` (uuid, user_id, active_user_id, name, name_key, status, version, created_at, updated_at) VALUES ('$character_uuid', $user_id, $user_id, 'Race Character', 'race character', 'active', 1, '$now', '$now')" ) );
+		$character_id = (int) $setup->insert_id;
+		$this->assertTrue( $setup->query( "INSERT INTO `{$tables['character_requests']}` (request_uuid, creation_idempotency_uuid, place_id, character_id, requesting_user_id, request_type, requested_name, requested_name_key, status, open_guard, version, created_at, updated_at) VALUES ('$request_uuid', '" . wp_generate_uuid4() . "', $place_id, $character_id, $user_id, 'rename', 'Approved Race', 'approved race', 'open', 1, 1, '$now', '$now')" ) );
+		$setup->close();
+
+		$approval = $this->connection();
+		$direct = $this->connection();
+		$this->assertTrue( $approval->query( 'START TRANSACTION' ) );
+		$this->assertInstanceOf( mysqli_result::class, $approval->query( "SELECT id FROM `{$tables['places']}` WHERE id = $place_id FOR UPDATE" ) );
+		$this->assertInstanceOf( mysqli_result::class, $approval->query( "SELECT user_id FROM `{$tables['user_guards']}` WHERE user_id = $user_id FOR UPDATE" ) );
+		$this->assertInstanceOf( mysqli_result::class, $approval->query( "SELECT id FROM `{$tables['characters']}` WHERE id = $character_id FOR UPDATE" ) );
+		$this->assertInstanceOf( mysqli_result::class, $approval->query( "SELECT id FROM `{$tables['character_requests']}` WHERE request_uuid = '$request_uuid' FOR UPDATE" ) );
+		$this->assertTrue( $approval->query( "UPDATE `{$tables['characters']}` SET name = 'Approved Race', name_key = 'approved race', version = 2, updated_at = '$now' WHERE id = $character_id AND version = 1" ) );
+		$this->assertTrue( $approval->query( "UPDATE `{$tables['character_requests']}` SET status = 'approved', open_guard = NULL, version = 2, resolved_at = '$now', updated_at = '$now' WHERE request_uuid = '$request_uuid' AND version = 1" ) );
+		$this->assertTrue( $direct->query( 'START TRANSACTION' ) );
+		$this->assertTrue( $direct->query( "SELECT id FROM `{$tables['places']}` WHERE id = $place_id FOR UPDATE", MYSQLI_ASYNC ) );
+		$this->assert_async_blocked( $direct, 'Direct moderation must wait for request approval.' );
+		$this->assertTrue( $approval->commit() );
+		$this->reap_async( $direct );
+		$this->assertInstanceOf( mysqli_result::class, $direct->query( "SELECT user_id FROM `{$tables['user_guards']}` WHERE user_id = $user_id FOR UPDATE" ) );
+		$locked = $direct->query( "SELECT version, name FROM `{$tables['characters']}` WHERE id = $character_id FOR UPDATE" )->fetch_object();
+		$this->assertSame( 2, (int) $locked->version );
+		$this->assertSame( 'Approved Race', $locked->name );
+		$this->assertTrue( $direct->rollback() );
+		$approval->close();
+		$direct->close();
+		$this->cleanup_character_race( $tables, $user_id );
+	}
+
+	public function test_retirement_serializes_replacement_character_creation(): void {
+		$this->require_async_mysqli();
+		global $wpdb;
+		$tables = RolePlace_Installer::tables();
+		$place_id = (int) $wpdb->get_var( "SELECT id FROM `{$tables['places']}` ORDER BY id ASC LIMIT 1" );
+		$user_id = 889200;
+		$now = gmdate( 'Y-m-d H:i:s' );
+		$old_uuid = wp_generate_uuid4();
+		$new_uuid = wp_generate_uuid4();
+		$setup = $this->connection();
+		$setup->query( "DELETE FROM `{$tables['characters']}` WHERE user_id = $user_id" );
+		$this->assertTrue( $setup->query( "INSERT INTO `{$tables['user_guards']}` (user_id, created_at, updated_at) VALUES ($user_id, '$now', '$now') ON DUPLICATE KEY UPDATE updated_at = VALUES(updated_at)" ) );
+		$this->assertTrue( $setup->query( "INSERT INTO `{$tables['characters']}` (uuid, user_id, active_user_id, name, name_key, status, version, created_at, updated_at) VALUES ('$old_uuid', $user_id, $user_id, 'Old Race', 'old race', 'active', 1, '$now', '$now')" ) );
+		$character_id = (int) $setup->insert_id;
+		$setup->close();
+		$retirement = $this->connection();
+		$replacement = $this->connection();
+		$this->assertTrue( $retirement->query( 'START TRANSACTION' ) );
+		$this->assertInstanceOf( mysqli_result::class, $retirement->query( "SELECT id FROM `{$tables['places']}` WHERE id = $place_id FOR UPDATE" ) );
+		$this->assertInstanceOf( mysqli_result::class, $retirement->query( "SELECT user_id FROM `{$tables['user_guards']}` WHERE user_id = $user_id FOR UPDATE" ) );
+		$this->assertInstanceOf( mysqli_result::class, $retirement->query( "SELECT id FROM `{$tables['characters']}` WHERE id = $character_id FOR UPDATE" ) );
+		$this->assertTrue( $retirement->query( "UPDATE `{$tables['characters']}` SET status = 'retired', active_user_id = NULL, version = 2, retired_at = '$now', updated_at = '$now' WHERE id = $character_id AND version = 1" ) );
+		$this->assertTrue( $replacement->query( 'START TRANSACTION' ) );
+		$this->assertTrue( $replacement->query( "SELECT id FROM `{$tables['places']}` WHERE id = $place_id FOR UPDATE", MYSQLI_ASYNC ) );
+		$this->assert_async_blocked( $replacement, 'Replacement creation must wait for retirement.' );
+		$this->assertTrue( $retirement->commit() );
+		$this->reap_async( $replacement );
+		$this->assertInstanceOf( mysqli_result::class, $replacement->query( "SELECT user_id FROM `{$tables['user_guards']}` WHERE user_id = $user_id FOR UPDATE" ) );
+		$this->assertTrue( $replacement->query( "INSERT INTO `{$tables['characters']}` (uuid, user_id, active_user_id, name, name_key, status, version, created_at, updated_at) VALUES ('$new_uuid', $user_id, $user_id, 'New Race', 'new race', 'active', 1, '$now', '$now')" ) );
+		$this->assertTrue( $replacement->commit() );
+		$check = $this->connection();
+		$count = $check->query( "SELECT COUNT(*) AS active_count FROM `{$tables['characters']}` WHERE user_id = $user_id AND status = 'active' AND active_user_id = $user_id" )->fetch_object();
+		$this->assertSame( 1, (int) $count->active_count );
+		$check->close();
+		$retirement->close();
+		$replacement->close();
+		$this->cleanup_character_race( $tables, $user_id );
+	}
+
+	private function require_async_mysqli(): void {
+		if ( ! extension_loaded( 'mysqli' ) || ! defined( 'MYSQLI_ASYNC' ) ) $this->markTestSkipped( 'mysqli async queries are required.' );
+	}
+
+	private function assert_async_blocked( mysqli $connection, string $message ): void {
+		$read = array( $connection );
+		$error = $reject = array();
+		$this->assertSame( 0, mysqli_poll( $read, $error, $reject, 0, 100000 ), $message );
+	}
+
+	private function reap_async( mysqli $connection ): void {
+		$read = array( $connection );
+		$error = $reject = array();
+		$this->assertSame( 1, mysqli_poll( $read, $error, $reject, 2 ) );
+		$this->assertInstanceOf( mysqli_result::class, $connection->reap_async_query() );
+	}
+
+	private function cleanup_character_race( array $tables, int $user_id ): void {
+		$cleanup = $this->connection();
+		$cleanup->query( "DELETE r FROM `{$tables['character_requests']}` r INNER JOIN `{$tables['characters']}` c ON c.id = r.character_id WHERE c.user_id = $user_id" );
+		$this->assertTrue( $cleanup->query( "DELETE FROM `{$tables['characters']}` WHERE user_id = $user_id" ) );
+		$cleanup->close();
+	}
+
 	private function connection(): mysqli {
 		$host = DB_HOST;
 		$port = ini_get( 'mysqli.default_port' );
