@@ -1,0 +1,51 @@
+.roleplace {
+	box-sizing: border-box;
+	margin-block: 1.5rem;
+}
+
+.roleplace-messages {
+	display: grid;
+	gap: 1.25rem;
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.roleplace-message {
+	border-inline-start: .25rem solid currentColor;
+	padding-inline-start: 1rem;
+}
+
+.roleplace-message__character,
+.roleplace-message__content,
+.roleplace-message__action,
+.roleplace-message__dialogue {
+	display: block;
+}
+
+.roleplace-message__action {
+	font-style: italic;
+}
+
+.roleplace-message__action::before { content: "::"; }
+.roleplace-message__action::after { content: "::"; }
+
+.roleplace-form label,
+.roleplace-form textarea,
+.roleplace-form input[type="text"] {
+	display: block;
+	width: 100%;
+}
+
+.roleplace-form label {
+	font-weight: 700;
+}
+
+.roleplace-feedback {
+	border-inline-start: .25rem solid currentColor;
+	padding: .75rem 1rem;
+}
+
+.roleplace-feedback--error { color: #8a2424; }
+.roleplace-feedback--success { color: #176b36; }
+.roleplace--inert, .roleplace-editor-placeholder { border: 1px dashed currentColor; padding: 1rem; }
