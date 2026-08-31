@@ -190,7 +190,7 @@ final class RolePlace_Coordinator {
 			if ( ! RolePlace_Locks::lock_user( $user_id ) ) {
 				throw new RuntimeException( 'user guard lock' );
 			}
-			$existing_user = $this->checked_row( $wpdb->prepare( "SELECT id FROM `{$tables['characters']}` WHERE user_id = %d", $user_id ) );
+			$existing_user = $this->checked_row( $wpdb->prepare( "SELECT id FROM `{$tables['characters']}` WHERE active_user_id = %d AND status = 'active'", $user_id ) );
 			if ( false === $existing_user ) {
 				throw new RuntimeException( 'character user lookup' );
 			}
