@@ -156,6 +156,38 @@ class RolePlace_Concurrency_Test extends WP_UnitTestCase {
 		$this->cleanup_character_race( $tables, $user_id );
 	}
 
+	public function test_open_character_request_guard_rejects_independent_duplicate(): void {
+		$this->require_async_mysqli();
+		global $wpdb;
+		$tables = RolePlace_Installer::tables();
+		$place_id = (int) $wpdb->get_var( "SELECT id FROM `{$tables['places']}` ORDER BY id ASC LIMIT 1" );
+		$user_id = 889300;
+		$now = gmdate( 'Y-m-d H:i:s' );
+		$character_uuid = wp_generate_uuid4();
+		$setup = $this->connection();
+		$setup->query( "DELETE FROM `{$tables['characters']}` WHERE user_id = $user_id" );
+		$this->assertTrue( $setup->query( "INSERT INTO `{$tables['characters']}` (uuid, user_id, active_user_id, name, name_key, status, version, created_at, updated_at) VALUES ('$character_uuid', $user_id, $user_id, 'Request Race', 'request race', 'active', 1, '$now', '$now')" ) );
+		$character_id = (int) $setup->insert_id;
+		$setup->close();
+		$first = $this->connection();
+		$second = $this->connection();
+		$first_request = wp_generate_uuid4();
+		$second_request = wp_generate_uuid4();
+		$this->assertTrue( $first->query( 'START TRANSACTION' ) );
+		$this->assertTrue( $first->query( "INSERT INTO `{$tables['character_requests']}` (request_uuid, creation_idempotency_uuid, place_id, character_id, requesting_user_id, request_type, requested_name, requested_name_key, status, open_guard, version, created_at, updated_at) VALUES ('$first_request', '" . wp_generate_uuid4() . "', $place_id, $character_id, $user_id, 'rename', 'First Race', 'first race', 'open', 1, 1, '$now', '$now')" ) );
+		$this->assertTrue( $second->query( "INSERT INTO `{$tables['character_requests']}` (request_uuid, creation_idempotency_uuid, place_id, character_id, requesting_user_id, request_type, requested_name, requested_name_key, status, open_guard, version, created_at, updated_at) VALUES ('$second_request', '" . wp_generate_uuid4() . "', $place_id, $character_id, $user_id, 'rename', 'Second Race', 'second race', 'open', 1, 1, '$now', '$now')", MYSQLI_ASYNC ) );
+		$this->assert_async_blocked( $second, 'The duplicate open request must wait on the unique guard.' );
+		$this->assertTrue( $first->commit() );
+		$read = array( $second );
+		$error = $reject = array();
+		$this->assertSame( 1, mysqli_poll( $read, $error, $reject, 2 ) );
+		$this->assertFalse( $second->reap_async_query(), 'The second insert must lose with a duplicate-key error.' );
+		$this->assertSame( 1062, $second->errno );
+		$first->close();
+		$second->close();
+		$this->cleanup_character_race( $tables, $user_id );
+	}
+
 	private function require_async_mysqli(): void {
 		if ( ! extension_loaded( 'mysqli' ) || ! defined( 'MYSQLI_ASYNC' ) ) $this->markTestSkipped( 'mysqli async queries are required.' );
 	}
