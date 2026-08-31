@@ -21,10 +21,7 @@ final class RolePlace_Installer {
 		delete_option( self::ERROR_OPTION );
 
 		try {
-			self::install_schema();
-			self::grant_capabilities();
-			update_option( 'roleplace_schema_version', ROLEPLACE_SCHEMA_VERSION, false );
-			update_option( self::STATUS_OPTION, 'ready', false );
+			RolePlace_Migration::run();
 		} catch ( Throwable $error ) {
 			$message = sanitize_text_field( $error->getMessage() );
 			update_option( self::STATUS_OPTION, 'failed', false );
@@ -43,27 +40,22 @@ final class RolePlace_Installer {
 	}
 
 	public static function is_ready(): bool {
-		return 'ready' === get_option( self::STATUS_OPTION )
-			&& ROLEPLACE_SCHEMA_VERSION === (string) get_option( 'roleplace_schema_version' );
+		return 'ready' === get_option( self::STATUS_OPTION ) && RolePlace_Migration::is_complete();
 	}
 
 	public static function maybe_upgrade(): void {
 		if ( self::is_ready() ) {
 			return;
 		}
-		update_option( self::STATUS_OPTION, 'upgrading', false );
 		try {
-			self::install_schema();
-			update_option( 'roleplace_schema_version', ROLEPLACE_SCHEMA_VERSION, false );
-			update_option( self::STATUS_OPTION, 'ready', false );
-			delete_option( self::ERROR_OPTION );
+			RolePlace_Migration::run();
 		} catch ( Throwable $error ) {
 			update_option( self::STATUS_OPTION, 'failed', false );
 			update_option( self::ERROR_OPTION, sanitize_text_field( $error->getMessage() ), false );
 		}
 	}
 
-	private static function install_schema(): void {
+	public static function install_alpha_schema(): void {
 		global $wpdb;
 		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 
@@ -148,6 +140,29 @@ final class RolePlace_Installer {
 		self::ensure_place( $tables['places'] );
 	}
 
+	public static function verify_schema(): bool {
+		global $wpdb;
+		$required = array(
+			'places'     => array( 'PRIMARY', 'place_uuid' ),
+			'characters' => array( 'PRIMARY', 'character_uuid', 'character_user', 'character_name_key' ),
+			'messages'   => array( 'PRIMARY', 'place_sequence', 'place_character_submission', 'place_arrival' ),
+			'presence'   => array( 'PRIMARY' ),
+		);
+		foreach ( self::tables() as $key => $table ) {
+			$engine = $wpdb->get_var( $wpdb->prepare( 'SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s', $table ) );
+			if ( 'innodb' !== strtolower( (string) $engine ) ) {
+				return false;
+			}
+			$indexes = $wpdb->get_col( "SHOW INDEX FROM `$table`", 2 );
+			foreach ( $required[ $key ] as $index ) {
+				if ( ! in_array( $index, $indexes, true ) ) {
+					return false;
+				}
+			}
+		}
+		return true;
+	}
+
 	private static function probe_transactions( string $table ): void {
 		global $wpdb;
 		$rolled = wp_generate_uuid4();
@@ -205,7 +220,7 @@ final class RolePlace_Installer {
 		}
 	}
 
-	private static function grant_capabilities(): void {
+	public static function grant_capabilities(): void {
 		foreach ( array( 'subscriber', 'contributor', 'author', 'editor', 'administrator' ) as $role_name ) {
 			$role = get_role( $role_name );
 			if ( $role && $role->has_cap( 'read' ) ) {

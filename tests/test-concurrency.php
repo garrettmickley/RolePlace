@@ -32,10 +32,15 @@ class RolePlace_Concurrency_Test extends WP_UnitTestCase {
 		$port = ini_get( 'mysqli.default_port' );
 		$socket = ini_get( 'mysqli.default_socket' ) ?: null;
 		if ( str_contains( $host, ':' ) && ! str_starts_with( $host, '/' ) ) {
-			list( $host, $port ) = explode( ':', $host, 2 );
+			list( $host, $endpoint ) = explode( ':', $host, 2 );
+			if ( str_starts_with( $endpoint, '/' ) ) {
+				$socket = $endpoint;
+			} else {
+				$port = $endpoint;
+			}
 		}
 		$connection = new mysqli( $host, DB_USER, DB_PASSWORD, DB_NAME, (int) $port, $socket );
-		$this->assertSame( 0, $connection->connect_errno, $connection->connect_error );
+		$this->assertSame( 0, $connection->connect_errno, (string) $connection->connect_error );
 		return $connection;
 	}
 }

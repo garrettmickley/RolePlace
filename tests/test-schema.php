@@ -1,6 +1,27 @@
 <?php
 
 class RolePlace_Schema_Test extends WP_UnitTestCase {
+	public function test_migration_records_verified_completion(): void {
+		$this->assertSame( 'complete', get_option( RolePlace_Migration::STATUS_OPTION ) );
+		$this->assertSame( ROLEPLACE_SCHEMA_VERSION, (string) get_option( 'roleplace_schema_version' ) );
+		$this->assertSame( '1', (string) get_option( RolePlace_Migration::WRITES_OPTION ) );
+		$this->assertTrue( RolePlace_Installer::is_ready() );
+	}
+
+	public function test_incomplete_migration_enters_maintenance_without_lifecycle(): void {
+		$status = get_option( RolePlace_Migration::STATUS_OPTION );
+		$writes = get_option( RolePlace_Migration::WRITES_OPTION );
+		update_option( RolePlace_Migration::STATUS_OPTION, 'failed', false );
+		update_option( RolePlace_Migration::WRITES_OPTION, '0', false );
+
+		$coordinator = new RolePlace_Coordinator();
+		$coordinator->prepare();
+		$this->assertSame( 'maintenance', $coordinator->result()->state );
+
+		update_option( RolePlace_Migration::STATUS_OPTION, $status, false );
+		update_option( RolePlace_Migration::WRITES_OPTION, $writes, false );
+	}
+
 	public function test_tables_are_innodb_with_required_indexes(): void {
 		global $wpdb;
 		$tables = RolePlace_Installer::tables();

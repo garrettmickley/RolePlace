@@ -22,7 +22,11 @@ final class RolePlace_Coordinator {
 
 		$page_id = RolePlace_Settings::page_id();
 		$page    = $page_id ? get_post( $page_id ) : null;
-		if ( ! RolePlace_Installer::is_ready() || ! $page || 'publish' !== $page->post_status ) {
+		if ( ! RolePlace_Installer::is_ready() ) {
+			$this->result = new RolePlace_Result( 'maintenance' );
+			return;
+		}
+		if ( ! $page || 'publish' !== $page->post_status ) {
 			$this->result = new RolePlace_Result( 'configuration_error' );
 			return;
 		}
@@ -109,6 +113,9 @@ final class RolePlace_Coordinator {
 	private function send_private_headers(): void {
 		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
 			define( 'DONOTCACHEPAGE', true );
+		}
+		if ( headers_sent() ) {
+			return;
 		}
 		nocache_headers();
 		header( 'Cache-Control: private, no-store, no-cache, must-revalidate, max-age=0', true );

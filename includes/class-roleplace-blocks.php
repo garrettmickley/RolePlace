@@ -48,6 +48,9 @@ final class RolePlace_Blocks {
 		if ( in_array( $result->state, array( 'inert', 'speculative' ), true ) ) {
 			return self::inert_markup();
 		}
+		if ( 'maintenance' === $result->state ) {
+			return '<div class="roleplace roleplace--unavailable"><p>' . esc_html__( 'RolePlace is temporarily unavailable while its data is being prepared.', 'roleplace' ) . '</p></div>';
+		}
 		if ( 'configuration_error' === $result->state ) {
 			return current_user_can( 'roleplace_manage_settings' )
 				? '<div class="roleplace roleplace--unavailable"><p>' . esc_html__( 'RolePlace is not configured. Assign a published page containing both RolePlace blocks.', 'roleplace' ) . '</p></div>'
@@ -90,6 +93,9 @@ final class RolePlace_Blocks {
 		$suffix = '-' . self::$interaction_instance;
 		if ( in_array( $result->state, array( 'inert', 'speculative' ), true ) ) {
 			return self::inert_markup();
+		}
+		if ( 'maintenance' === $result->state ) {
+			return '<div class="roleplace roleplace--unavailable"><p>' . esc_html__( 'RolePlace is temporarily unavailable while its data is being prepared.', 'roleplace' ) . '</p></div>';
 		}
 		if ( 'configuration_error' === $result->state ) {
 			return current_user_can( 'roleplace_manage_settings' )
