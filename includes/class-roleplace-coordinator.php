@@ -212,6 +212,14 @@ final class RolePlace_Coordinator {
 				throw new RuntimeException( 'character insert' );
 			}
 			$character_id = (int) $wpdb->insert_id;
+			$history = $wpdb->insert(
+				$tables['name_history'],
+				array( 'character_id' => $character_id, 'history_version' => 1, 'current_guard' => 1, 'name' => $name, 'name_key' => $name_key, 'valid_from' => $now, 'valid_until' => null, 'changed_by_user_id' => $user_id, 'change_source' => 'creation', 'created_at' => $now ),
+				array( '%d', '%d', '%d', '%s', '%s', '%s', null, '%d', '%s', '%s' )
+			);
+			if ( 1 !== $history ) {
+				throw new RuntimeException( 'name history insert' );
+			}
 			$presence     = $wpdb->insert(
 				$tables['presence'],
 				array( 'place_id' => (int) $place->id, 'character_id' => $character_id, 'last_seen_sequence' => (int) $place->next_message_sequence, 'first_entered_at' => $now, 'last_looked_at' => $now, 'last_spoke_at' => null ),

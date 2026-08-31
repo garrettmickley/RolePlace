@@ -18,8 +18,9 @@ class RolePlace_Lifecycle_Test extends WP_UnitTestCase {
 		$user = get_user_by( 'id', $this->user_id );
 		$user->add_cap( 'roleplace_participate' );
 		$now = gmdate( 'Y-m-d H:i:s' );
-		$wpdb->insert( $tables['characters'], array( 'uuid' => wp_generate_uuid4(), 'user_id' => $this->user_id, 'name' => 'Feral Shado', 'name_key' => 'feral shado', 'created_at' => $now, 'updated_at' => $now ) );
+		$wpdb->insert( $tables['characters'], array( 'uuid' => wp_generate_uuid4(), 'user_id' => $this->user_id, 'active_user_id' => $this->user_id, 'name' => 'Feral Shado', 'name_key' => 'feral shado', 'status' => 'active', 'version' => 1, 'created_at' => $now, 'updated_at' => $now ) );
 		$this->character = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM `{$tables['characters']}` WHERE user_id = %d", $this->user_id ) );
+		$wpdb->insert( $tables['name_history'], array( 'character_id' => $this->character->id, 'history_version' => 1, 'current_guard' => 1, 'name' => 'Feral Shado', 'name_key' => 'feral shado', 'valid_from' => $now, 'change_source' => 'creation', 'created_at' => $now ) );
 	}
 
 	public function test_first_look_creates_presence_and_returns_walk_in_batch(): void {
