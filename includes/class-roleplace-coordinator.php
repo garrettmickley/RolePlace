@@ -203,9 +203,10 @@ final class RolePlace_Coordinator {
 				return $this->failed_result( __( 'That Character Name is unavailable.', 'roleplace' ), $args, 'needs_character' );
 			}
 
+			$character_uuid = wp_generate_uuid4();
 			$inserted = $wpdb->insert(
 				$tables['characters'],
-				array( 'uuid' => wp_generate_uuid4(), 'user_id' => $user_id, 'active_user_id' => $user_id, 'name' => $name, 'name_key' => $name_key, 'status' => 'active', 'version' => 1, 'created_at' => $now, 'updated_at' => $now ),
+				array( 'uuid' => $character_uuid, 'user_id' => $user_id, 'active_user_id' => $user_id, 'name' => $name, 'name_key' => $name_key, 'status' => 'active', 'version' => 1, 'created_at' => $now, 'updated_at' => $now ),
 				array( '%s', '%d', '%d', '%s', '%s', '%s', '%d', '%s', '%s' )
 			);
 			if ( 1 !== $inserted ) {
@@ -235,7 +236,7 @@ final class RolePlace_Coordinator {
 			if ( ! $this->commit() ) {
 				throw new RuntimeException( 'character commit' );
 			}
-			$character = (object) array( 'id' => $character_id, 'name' => $name, 'user_id' => $user_id );
+			$character = (object) array( 'id' => $character_id, 'uuid' => $character_uuid, 'name' => $name, 'user_id' => $user_id );
 			return new RolePlace_Result( 'arrival', array( 'messages' => $messages, 'character' => $character, 'notice' => __( 'Your Character entered the Place.', 'roleplace' ) ) );
 		} catch ( Throwable $error ) {
 			$database_error = (string) $wpdb->last_error;

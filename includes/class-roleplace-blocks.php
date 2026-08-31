@@ -78,6 +78,17 @@ final class RolePlace_Blocks {
 									<q class="roleplace-message__dialogue"><span class="screen-reader-text"><?php esc_html_e( 'Dialogue:', 'roleplace' ); ?> </span><?php echo nl2br( esc_html( $message->dialogue ) ); ?></q>
 								<?php endif; ?>
 							</div>
+							<?php if ( ! empty( $message->message_uuid ) && is_object( $result->character ) ) : $tables = RolePlace_Installer::tables(); global $wpdb; $place_row = $wpdb->get_row( "SELECT uuid FROM `{$tables['places']}` ORDER BY id ASC LIMIT 1" ); ?>
+								<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="roleplace-report-form">
+									<input type="hidden" name="action" value="roleplace_create_report">
+									<input type="hidden" name="message_uuid" value="<?php echo esc_attr( $message->message_uuid ); ?>">
+									<input type="hidden" name="token" value="<?php echo esc_attr( RolePlace_Reports::delivery_token( $message->message_uuid, (string) $place_row->uuid, (string) $result->character->uuid, get_current_user_id() ) ); ?>">
+									<input type="hidden" name="idempotency_uuid" value="<?php echo esc_attr( wp_generate_uuid4() ); ?>">
+									<label><?php esc_html_e( 'Report', 'roleplace' ); ?> <select name="category"><option value="inappropriate_content"><?php esc_html_e( 'Inappropriate content', 'roleplace' ); ?></option><option value="harassment"><?php esc_html_e( 'Harassment', 'roleplace' ); ?></option><option value="spam"><?php esc_html_e( 'Spam', 'roleplace' ); ?></option><option value="other"><?php esc_html_e( 'Other', 'roleplace' ); ?></option></select></label>
+									<textarea name="note" maxlength="1000" rows="2" aria-label="<?php esc_attr_e( 'Report note (optional)', 'roleplace' ); ?>"></textarea>
+									<?php wp_nonce_field( 'roleplace_create_report', '_roleplace_report_nonce' ); ?><button type="submit"><?php esc_html_e( 'Report', 'roleplace' ); ?></button>
+								</form>
+							<?php endif; ?>
 						</li>
 					<?php endforeach; ?>
 				</ol>
