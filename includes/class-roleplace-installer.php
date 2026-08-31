@@ -651,6 +651,7 @@ final class RolePlace_Installer {
 		$administrator = get_role( 'administrator' );
 		if ( $administrator ) {
 			$administrator->add_cap( 'roleplace_manage_settings' );
+			$administrator->add_cap( 'roleplace_moderate' );
 		}
 	}
 }

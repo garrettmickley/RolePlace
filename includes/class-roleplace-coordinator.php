@@ -136,8 +136,7 @@ final class RolePlace_Coordinator {
 	}
 
 	private function can_participate(): bool {
-		$allowed = current_user_can( 'roleplace_participate' );
-		return (bool) apply_filters( 'roleplace_user_can_participate', $allowed, wp_get_current_user() );
+		return RolePlace_Authorization::can_participate();
 	}
 
 	private function find_character( int $user_id ): object|false|null {

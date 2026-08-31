@@ -24,6 +24,15 @@ class RolePlace_Schema_Test extends WP_UnitTestCase {
 		update_option( RolePlace_Migration::WRITES_OPTION, $writes, false );
 	}
 
+	public function test_beta_authorization_is_disabled_by_the_write_gate(): void {
+		$this->assertTrue( RolePlace_Authorization::beta_enabled() );
+		update_option( RolePlace_Migration::WRITES_OPTION, '0', false );
+		$this->assertFalse( RolePlace_Authorization::beta_enabled() );
+		$this->assertFalse( RolePlace_Authorization::feature_enabled( 'archive' ) );
+		update_option( RolePlace_Migration::WRITES_OPTION, '1', false );
+		$this->assertFalse( RolePlace_Authorization::feature_enabled( 'unknown' ) );
+	}
+
 	public function test_tables_are_innodb_with_required_indexes(): void {
 		global $wpdb;
 		$tables = RolePlace_Installer::tables();
