@@ -11,6 +11,9 @@ final class RolePlace_Authorization {
 		if ( ! self::beta_enabled() || ! is_user_logged_in() || ! current_user_can( 'roleplace_participate' ) ) {
 			return false;
 		}
+		if ( RolePlace_Suspensions::effective_for_user( get_current_user_id() ) ) {
+			return false;
+		}
 		return (bool) apply_filters( 'roleplace_user_can_participate', true, wp_get_current_user() );
 	}
 

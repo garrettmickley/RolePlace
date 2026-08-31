@@ -38,7 +38,8 @@ class RolePlace_Schema_Test extends WP_UnitTestCase {
 		$tables = RolePlace_Installer::tables();
 		$place  = $wpdb->get_row( "SELECT id FROM `{$tables['places']}` ORDER BY id ASC LIMIT 1" );
 		$text   = 'Legacy message survives the resumable upgrade.';
-		$wpdb->insert( $tables['messages'], array( 'place_id' => $place->id, 'sequence' => 900001, 'character_id' => 1, 'character_name' => 'Legacy', 'submission_uuid' => wp_generate_uuid4(), 'action' => $text, 'created_at' => gmdate( 'Y-m-d H:i:s' ) ) );
+		$sequence = 1 + (int) $wpdb->get_var( $wpdb->prepare( "SELECT COALESCE(MAX(sequence), 0) FROM `{$tables['messages']}` WHERE place_id = %d", $place->id ) );
+		$wpdb->insert( $tables['messages'], array( 'place_id' => $place->id, 'sequence' => $sequence, 'character_id' => 1, 'character_name' => 'Legacy', 'submission_uuid' => wp_generate_uuid4(), 'action' => $text, 'created_at' => gmdate( 'Y-m-d H:i:s' ) ) );
 		$id = (int) $wpdb->insert_id;
 		update_option( 'roleplace_schema_version', '1', false );
 		update_option( RolePlace_Migration::STATUS_OPTION, 'failed', false );
