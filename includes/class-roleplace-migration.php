@@ -77,6 +77,26 @@ final class RolePlace_Migration {
 				'apply'  => array( 'RolePlace_Installer', 'install_beta_additive_schema' ),
 				'verify' => array( 'RolePlace_Installer', 'verify_beta_additive_schema' ),
 			),
+			'20_message_uuid_backfill' => array(
+				'apply'  => array( 'RolePlace_Installer', 'backfill_message_uuids' ),
+				'verify' => array( 'RolePlace_Installer', 'verify_message_uuids' ),
+			),
+			'30_character_lifecycle_backfill' => array(
+				'apply'  => array( 'RolePlace_Installer', 'backfill_character_lifecycle' ),
+				'verify' => array( 'RolePlace_Installer', 'verify_character_lifecycle' ),
+			),
+			'35_active_character_constraint_swap' => array(
+				'apply'  => array( 'RolePlace_Installer', 'swap_character_constraint' ),
+				'verify' => array( 'RolePlace_Installer', 'verify_character_constraint' ),
+			),
+			'40_workflow_backfills' => array(
+				'apply'  => array( 'RolePlace_Installer', 'backfill_workflow_guards' ),
+				'verify' => array( 'RolePlace_Installer', 'verify_workflow_guards' ),
+			),
+			'45_supporting_indexes' => array(
+				'apply'  => array( 'RolePlace_Installer', 'install_beta_indexes' ),
+				'verify' => array( 'RolePlace_Installer', 'verify_beta_indexes' ),
+			),
 		);
 	}
 

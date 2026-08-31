@@ -33,7 +33,7 @@ class RolePlace_Schema_Test extends WP_UnitTestCase {
 
 		$expected = array(
 			'places'     => array( 'PRIMARY', 'place_uuid' ),
-			'characters' => array( 'PRIMARY', 'character_uuid', 'character_user', 'character_name_key' ),
+			'characters' => array( 'PRIMARY', 'character_uuid', 'active_user', 'owner_history', 'character_name_key' ),
 			'messages'   => array( 'PRIMARY', 'place_sequence', 'place_character_submission', 'place_arrival' ),
 			'presence'   => array( 'PRIMARY' ),
 		);

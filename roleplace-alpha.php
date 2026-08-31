@@ -1,8 +1,8 @@
 <?php
 /**
- * Plugin Name: RolePlace Alpha
+ * Plugin Name: RolePlace Beta
  * Description: A small, place-based, semi-synchronous roleplaying community.
- * Version: 0.1.0-alpha.1
+ * Version: 0.2.0-beta.1
  * Requires at least: 6.8
  * Requires PHP: 8.1
  * Author: RolePlace contributors
@@ -12,8 +12,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'ROLEPLACE_VERSION', '0.1.0-alpha.1' );
-define( 'ROLEPLACE_SCHEMA_VERSION', '1' );
+define( 'ROLEPLACE_VERSION', '0.2.0-beta.1' );
+define( 'ROLEPLACE_SCHEMA_VERSION', '2' );
 define( 'ROLEPLACE_FILE', __FILE__ );
 define( 'ROLEPLACE_DIR', plugin_dir_path( __FILE__ ) );
 define( 'ROLEPLACE_URL', plugin_dir_url( __FILE__ ) );

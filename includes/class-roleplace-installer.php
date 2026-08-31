@@ -382,7 +382,206 @@ final class RolePlace_Installer {
 	}
 
 	public static function verify_schema(): bool {
-		return self::verify_alpha_schema() && self::verify_beta_additive_schema();
+		return self::verify_core_schema()
+			&& self::verify_beta_additive_schema()
+			&& self::verify_message_uuids()
+			&& self::verify_character_lifecycle()
+			&& self::verify_character_constraint()
+			&& self::verify_workflow_guards()
+			&& self::verify_beta_indexes();
+	}
+
+	private static function verify_core_schema(): bool {
+		global $wpdb;
+		foreach ( self::alpha_tables() as $table ) {
+			$engine = $wpdb->get_var( $wpdb->prepare( 'SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s', $table ) );
+			if ( 'innodb' !== strtolower( (string) $engine ) ) {
+				return false;
+			}
+		}
+		return 1 === (int) $wpdb->get_var( 'SELECT COUNT(*) FROM `' . self::tables()['places'] . '`' );
+	}
+
+	public static function backfill_message_uuids(): void {
+		global $wpdb;
+		$table = self::tables()['messages'];
+		do {
+			$ids = $wpdb->get_col( "SELECT id FROM `$table` WHERE message_uuid IS NULL OR message_uuid = '' ORDER BY id LIMIT 100" );
+			if ( '' !== $wpdb->last_error ) {
+				throw new RuntimeException( 'Could not inspect messages for UUID backfill.' );
+			}
+			foreach ( $ids as $id ) {
+				$updated = $wpdb->query( $wpdb->prepare( "UPDATE `$table` SET message_uuid = %s, updated_at = COALESCE(updated_at, created_at) WHERE id = %d AND (message_uuid IS NULL OR message_uuid = '')", wp_generate_uuid4(), $id ) );
+				if ( false === $updated ) {
+					throw new RuntimeException( 'Could not backfill a message UUID.' );
+				}
+			}
+		} while ( $ids );
+		$wpdb->query( "UPDATE `$table` SET updated_at = created_at WHERE updated_at IS NULL" );
+	}
+
+	public static function verify_message_uuids(): bool {
+		global $wpdb;
+		$table = self::tables()['messages'];
+		$missing = $wpdb->get_var( "SELECT COUNT(*) FROM `$table` WHERE message_uuid IS NULL OR message_uuid = '' OR updated_at IS NULL" );
+		$duplicates = $wpdb->get_var( "SELECT COUNT(*) FROM (SELECT message_uuid FROM `$table` WHERE message_uuid IS NOT NULL GROUP BY message_uuid HAVING COUNT(*) > 1) duplicate_messages" );
+		return '' === $wpdb->last_error && 0 === (int) $missing && 0 === (int) $duplicates;
+	}
+
+	public static function backfill_character_lifecycle(): void {
+		global $wpdb;
+		$tables = self::tables();
+		$now    = gmdate( 'Y-m-d H:i:s' );
+		if ( false === $wpdb->query( "UPDATE `{$tables['characters']}` SET status = 'active', version = GREATEST(version, 1), active_user_id = user_id WHERE active_user_id IS NULL AND user_id IS NOT NULL AND status = 'active'" ) ) {
+			throw new RuntimeException( 'Could not backfill active Character ownership.' );
+		}
+		if ( false === $wpdb->query( "INSERT INTO `{$tables['user_guards']}` (user_id, created_at, updated_at) SELECT DISTINCT user_id, '$now', '$now' FROM `{$tables['characters']}` WHERE user_id IS NOT NULL ON DUPLICATE KEY UPDATE updated_at = VALUES(updated_at)" ) ) {
+			throw new RuntimeException( 'Could not backfill user coordination guards.' );
+		}
+		$sql = "INSERT INTO `{$tables['name_history']}` (character_id, history_version, current_guard, name, name_key, valid_from, valid_until, changed_by_user_id, change_source, created_at)
+			SELECT c.id, 1, 1, c.name, c.name_key, c.created_at, NULL, c.user_id, 'creation', c.created_at
+			FROM `{$tables['characters']}` c LEFT JOIN `{$tables['name_history']}` h ON h.character_id = c.id
+			WHERE h.id IS NULL";
+		if ( false === $wpdb->query( $sql ) ) {
+			throw new RuntimeException( 'Could not backfill Character name history.' );
+		}
+	}
+
+	public static function verify_character_lifecycle(): bool {
+		global $wpdb;
+		$tables = self::tables();
+		$invalid = $wpdb->get_var( "SELECT COUNT(*) FROM `{$tables['characters']}` WHERE status = 'active' AND (user_id IS NULL OR active_user_id IS NULL OR active_user_id <> user_id)" );
+		$duplicate = $wpdb->get_var( "SELECT COUNT(*) FROM (SELECT active_user_id FROM `{$tables['characters']}` WHERE active_user_id IS NOT NULL GROUP BY active_user_id HAVING COUNT(*) > 1) duplicate_active" );
+		$missing_history = $wpdb->get_var( "SELECT COUNT(*) FROM `{$tables['characters']}` c LEFT JOIN `{$tables['name_history']}` h ON h.character_id = c.id AND h.current_guard = 1 WHERE h.id IS NULL" );
+		$missing_guards = $wpdb->get_var( "SELECT COUNT(*) FROM `{$tables['characters']}` c LEFT JOIN `{$tables['user_guards']}` g ON g.user_id = c.user_id WHERE c.user_id IS NOT NULL AND g.user_id IS NULL" );
+		return '' === $wpdb->last_error && 0 === (int) $invalid && 0 === (int) $duplicate && 0 === (int) $missing_history && 0 === (int) $missing_guards;
+	}
+
+	public static function swap_character_constraint(): void {
+		$table = self::tables()['characters'];
+		self::add_index( $table, 'active_user', 'UNIQUE KEY `active_user` (`active_user_id`)' );
+		self::drop_index( $table, 'character_user' );
+		self::add_index( $table, 'owner_history', 'KEY `owner_history` (`user_id`,`status`,`id`)' );
+	}
+
+	public static function verify_character_constraint(): bool {
+		global $wpdb;
+		$table   = self::tables()['characters'];
+		$indexes = self::index_map( $table );
+		return isset( $indexes['active_user'] ) && 0 === (int) $indexes['active_user']['non_unique']
+			&& ! isset( $indexes['character_user'] )
+			&& isset( $indexes['owner_history'] ) && 1 === (int) $indexes['owner_history']['non_unique'];
+	}
+
+	public static function backfill_workflow_guards(): void {
+		global $wpdb;
+		$tables = self::tables();
+		$queries = array(
+			"UPDATE `{$tables['reports']}` SET open_guard = CASE WHEN status = 'open' THEN 1 ELSE NULL END, version = GREATEST(version, 1)",
+			"UPDATE `{$tables['character_requests']}` SET open_guard = CASE WHEN status = 'open' THEN 1 ELSE NULL END, version = GREATEST(version, 1)",
+			"UPDATE `{$tables['suspensions']}` SET active_user_guard = CASE WHEN status = 'active' THEN user_id ELSE NULL END, version = GREATEST(version, 1)",
+		);
+		foreach ( $queries as $query ) {
+			if ( false === $wpdb->query( $query ) ) {
+				throw new RuntimeException( 'Could not backfill workflow guards.' );
+			}
+		}
+	}
+
+	public static function verify_workflow_guards(): bool {
+		global $wpdb;
+		$tables = self::tables();
+		$checks = array(
+			"SELECT COUNT(*) FROM `{$tables['reports']}` WHERE (status = 'open') <> (open_guard = 1)",
+			"SELECT COUNT(*) FROM `{$tables['character_requests']}` WHERE (status = 'open') <> (open_guard = 1)",
+			"SELECT COUNT(*) FROM `{$tables['suspensions']}` WHERE (status = 'active') <> (active_user_guard <=> user_id)",
+		);
+		foreach ( $checks as $query ) {
+			if ( 0 !== (int) $wpdb->get_var( $query ) || '' !== $wpdb->last_error ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	public static function install_beta_indexes(): void {
+		$tables = self::tables();
+		$indexes = array(
+			array( $tables['messages'], 'message_uuid', 'UNIQUE KEY `message_uuid` (`message_uuid`)' ),
+			array( $tables['messages'], 'archive_time', 'KEY `archive_time` (`place_id`,`created_at`,`id`)' ),
+			array( $tables['messages'], 'archive_character', 'KEY `archive_character` (`place_id`,`character_id`,`created_at`,`id`)' ),
+			array( $tables['messages'], 'delivery_visibility', 'KEY `delivery_visibility` (`place_id`,`sequence`,`visibility`)' ),
+			array( $tables['name_history'], 'character_version', 'UNIQUE KEY `character_version` (`character_id`,`history_version`)' ),
+			array( $tables['name_history'], 'character_current', 'UNIQUE KEY `character_current` (`character_id`,`current_guard`)' ),
+			array( $tables['name_history'], 'name_lookup', 'KEY `name_lookup` (`name_key`,`id`)' ),
+			array( $tables['character_requests'], 'request_uuid', 'UNIQUE KEY `request_uuid` (`request_uuid`)' ),
+			array( $tables['character_requests'], 'open_request_guard', 'UNIQUE KEY `open_request_guard` (`character_id`,`request_type`,`open_guard`)' ),
+			array( $tables['character_requests'], 'request_queue', 'KEY `request_queue` (`status`,`created_at`,`id`)' ),
+			array( $tables['reports'], 'report_uuid', 'UNIQUE KEY `report_uuid` (`report_uuid`)' ),
+			array( $tables['reports'], 'open_report_guard', 'UNIQUE KEY `open_report_guard` (`reporting_character_id`,`message_id`,`open_guard`)' ),
+			array( $tables['reports'], 'report_queue', 'KEY `report_queue` (`status`,`created_at`,`id`)' ),
+			array( $tables['suspensions'], 'suspension_uuid', 'UNIQUE KEY `suspension_uuid` (`suspension_uuid`)' ),
+			array( $tables['suspensions'], 'active_place_user', 'UNIQUE KEY `active_place_user` (`place_id`,`active_user_guard`)' ),
+			array( $tables['suspensions'], 'expiry_queue', 'KEY `expiry_queue` (`status`,`expires_at`,`id`)' ),
+			array( $tables['commands'], 'command_uuid', 'UNIQUE KEY `command_uuid` (`command_uuid`)' ),
+			array( $tables['commands'], 'command_status', 'KEY `command_status` (`status`,`lease_expires_at`,`updated_at`,`id`)' ),
+			array( $tables['audit_events'], 'event_uuid', 'UNIQUE KEY `event_uuid` (`event_uuid`)' ),
+			array( $tables['audit_events'], 'audit_command', 'KEY `audit_command` (`command_uuid`,`id`)' ),
+			array( $tables['audit_events'], 'audit_time', 'KEY `audit_time` (`place_id`,`created_at`,`id`)' ),
+		);
+		foreach ( $indexes as $index ) {
+			self::add_index( $index[0], $index[1], $index[2] );
+		}
+	}
+
+	public static function verify_beta_indexes(): bool {
+		$tables = self::tables();
+		$required = array(
+			'messages' => array( 'message_uuid', 'archive_time', 'archive_character', 'delivery_visibility' ),
+			'name_history' => array( 'character_version', 'character_current', 'name_lookup' ),
+			'character_requests' => array( 'request_uuid', 'open_request_guard', 'request_queue' ),
+			'reports' => array( 'report_uuid', 'open_report_guard', 'report_queue' ),
+			'suspensions' => array( 'suspension_uuid', 'active_place_user', 'expiry_queue' ),
+			'commands' => array( 'command_uuid', 'command_status' ),
+			'audit_events' => array( 'event_uuid', 'audit_command', 'audit_time' ),
+		);
+		foreach ( $required as $key => $names ) {
+			$actual = self::index_map( $tables[ $key ] );
+			if ( array_diff( $names, array_keys( $actual ) ) ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	private static function index_map( string $table ): array {
+		global $wpdb;
+		$rows = $wpdb->get_results( "SHOW INDEX FROM `$table`" );
+		$map  = array();
+		foreach ( $rows as $row ) {
+			$map[ $row->Key_name ] = array( 'non_unique' => $row->Non_unique );
+		}
+		return $map;
+	}
+
+	private static function add_index( string $table, string $name, string $definition ): void {
+		global $wpdb;
+		if ( isset( self::index_map( $table )[ $name ] ) ) {
+			return;
+		}
+		if ( false === $wpdb->query( "ALTER TABLE `$table` ADD $definition" ) ) {
+			throw new RuntimeException( sprintf( 'Could not add index %s.', $name ) );
+		}
+	}
+
+	private static function drop_index( string $table, string $name ): void {
+		global $wpdb;
+		if ( ! isset( self::index_map( $table )[ $name ] ) ) {
+			return;
+		}
+		if ( false === $wpdb->query( "ALTER TABLE `$table` DROP INDEX `$name`" ) ) {
+			throw new RuntimeException( sprintf( 'Could not remove index %s.', $name ) );
+		}
 	}
 
 	private static function probe_transactions( string $table ): void {

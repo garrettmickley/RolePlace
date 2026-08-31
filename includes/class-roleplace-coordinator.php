@@ -144,7 +144,7 @@ final class RolePlace_Coordinator {
 		global $wpdb;
 		$table            = RolePlace_Installer::tables()['characters'];
 		$wpdb->last_error = '';
-		$row               = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM `$table` WHERE user_id = %d", $user_id ) );
+		$row               = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM `$table` WHERE active_user_id = %d AND status = 'active'", $user_id ) );
 		if ( '' !== $wpdb->last_error ) {
 			return false;
 		}
@@ -200,8 +200,8 @@ final class RolePlace_Coordinator {
 
 			$inserted = $wpdb->insert(
 				$tables['characters'],
-				array( 'uuid' => wp_generate_uuid4(), 'user_id' => $user_id, 'name' => $name, 'name_key' => $name_key, 'created_at' => $now, 'updated_at' => $now ),
-				array( '%s', '%d', '%s', '%s', '%s', '%s' )
+				array( 'uuid' => wp_generate_uuid4(), 'user_id' => $user_id, 'active_user_id' => $user_id, 'name' => $name, 'name_key' => $name_key, 'status' => 'active', 'version' => 1, 'created_at' => $now, 'updated_at' => $now ),
+				array( '%s', '%d', '%d', '%s', '%s', '%s', '%d', '%s', '%s' )
 			);
 			if ( 1 !== $inserted ) {
 				throw new RuntimeException( 'character insert' );
@@ -309,8 +309,8 @@ final class RolePlace_Coordinator {
 					}
 					$inserted = $wpdb->insert(
 						$tables['messages'],
-						array( 'place_id' => (int) $place->id, 'sequence' => $next, 'character_id' => (int) $character->id, 'character_name' => $character->name, 'submission_uuid' => $submission_uuid, 'action' => '' !== $action ? $action : null, 'dialogue' => '' !== $dialogue ? $dialogue : null, 'created_at' => $now ),
-						array( '%d', '%d', '%d', '%s', '%s', '%s', '%s', '%s' )
+						array( 'message_uuid' => wp_generate_uuid4(), 'place_id' => (int) $place->id, 'sequence' => $next, 'character_id' => (int) $character->id, 'character_name' => $character->name, 'submission_uuid' => $submission_uuid, 'action' => '' !== $action ? $action : null, 'dialogue' => '' !== $dialogue ? $dialogue : null, 'visibility' => 'visible', 'visibility_version' => 1, 'created_at' => $now, 'updated_at' => $now ),
+						array( '%s', '%d', '%d', '%d', '%s', '%s', '%s', '%s', '%s', '%d', '%s', '%s' )
 					);
 					if ( 1 !== $inserted ) {
 						throw new RuntimeException( 'message insert' );
