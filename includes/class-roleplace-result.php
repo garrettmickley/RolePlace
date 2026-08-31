@@ -13,6 +13,8 @@ final class RolePlace_Result {
 	public string $dialogue;
 	public string $character_name;
 	public string $submission_uuid;
+	public string $suspension_reason;
+	public string $suspension_expires_at;
 
 	public function __construct( string $state = 'inert', array $args = array() ) {
 		$this->state           = $state;
@@ -24,5 +26,7 @@ final class RolePlace_Result {
 		$this->dialogue        = (string) ( $args['dialogue'] ?? '' );
 		$this->character_name  = (string) ( $args['character_name'] ?? '' );
 		$this->submission_uuid = (string) ( $args['submission_uuid'] ?? wp_generate_uuid4() );
+		$this->suspension_reason = (string) ( $args['suspension_reason'] ?? '' );
+		$this->suspension_expires_at = (string) ( $args['suspension_expires_at'] ?? '' );
 	}
 }

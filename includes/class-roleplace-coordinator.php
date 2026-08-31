@@ -51,6 +51,11 @@ final class RolePlace_Coordinator {
 			$this->result = new RolePlace_Result( 'logged_out' );
 			return;
 		}
+		$suspension = RolePlace_Suspensions::effective_for_user( get_current_user_id() );
+		if ( is_object( $suspension ) ) {
+			$this->result = new RolePlace_Result( 'suspended', array( 'suspension_reason' => (string) $suspension->public_reason, 'suspension_expires_at' => (string) $suspension->expires_at ) );
+			return;
+		}
 		if ( ! $this->can_participate() ) {
 			$this->result = new RolePlace_Result( 'ineligible' );
 			return;

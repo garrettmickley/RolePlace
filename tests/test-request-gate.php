@@ -10,6 +10,7 @@ class RolePlace_Request_Gate_Test extends WP_UnitTestCase {
 		$tables = RolePlace_Installer::tables();
 		$wpdb->query( "DELETE FROM `{$tables['presence']}`" );
 		$wpdb->query( "DELETE FROM `{$tables['characters']}`" );
+		$wpdb->query( "DELETE FROM `{$tables['suspensions']}`" );
 
 		$this->page_id = self::factory()->post->create(
 			array(
@@ -51,5 +52,20 @@ class RolePlace_Request_Gate_Test extends WP_UnitTestCase {
 		$this->assertSame( 'configuration_error', $coordinator->result()->state );
 		$table = RolePlace_Installer::tables()['presence'];
 		$this->assertSame( 0, (int) $wpdb->get_var( "SELECT COUNT(*) FROM `$table`" ) );
+	}
+
+	public function test_suspension_returns_public_notice_without_consuming_conversation(): void {
+		global $wpdb;
+		$tables = RolePlace_Installer::tables();
+		$place_id = (int) $wpdb->get_var( "SELECT id FROM `{$tables['places']}` ORDER BY id ASC LIMIT 1" );
+		$now = gmdate( 'Y-m-d H:i:s' );
+		$wpdb->insert( $tables['suspensions'], array( 'suspension_uuid' => wp_generate_uuid4(), 'place_id' => $place_id, 'user_id' => $this->user_id, 'active_user_guard' => $this->user_id, 'status' => 'active', 'version' => 1, 'public_reason' => 'Please contact the Host.', 'starts_at' => $now, 'created_at' => $now, 'updated_at' => $now ) );
+
+		$coordinator = new RolePlace_Coordinator();
+		$coordinator->prepare();
+
+		$this->assertSame( 'suspended', $coordinator->result()->state );
+		$this->assertSame( 'Please contact the Host.', $coordinator->result()->suspension_reason );
+		$this->assertSame( 0, (int) $wpdb->get_var( "SELECT COUNT(*) FROM `{$tables['presence']}`" ) );
 	}
 }

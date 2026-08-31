@@ -56,7 +56,7 @@ final class RolePlace_Blocks {
 				? '<div class="roleplace roleplace--unavailable"><p>' . esc_html__( 'RolePlace is not configured. Assign a published page containing both RolePlace blocks.', 'roleplace' ) . '</p></div>'
 				: self::inert_markup();
 		}
-		if ( 'logged_out' === $result->state || 'ineligible' === $result->state || 'needs_character' === $result->state ) {
+		if ( 'logged_out' === $result->state || 'ineligible' === $result->state || 'suspended' === $result->state || 'needs_character' === $result->state ) {
 			return '<div class="roleplace roleplace-conversation"><p class="roleplace-empty">' . esc_html__( 'The Place waits around you.', 'roleplace' ) . '</p></div>';
 		}
 
@@ -118,6 +118,10 @@ final class RolePlace_Blocks {
 		}
 		if ( 'ineligible' === $result->state ) {
 			return '<div class="roleplace roleplace--unavailable"><p>' . esc_html__( 'Your account is not currently eligible to participate here.', 'roleplace' ) . '</p></div>';
+		}
+		if ( 'suspended' === $result->state ) {
+			$expiry = '' !== $result->suspension_expires_at ? ' ' . sprintf( __( 'This suspension is scheduled to end at %s UTC.', 'roleplace' ), $result->suspension_expires_at ) : '';
+			return '<div class="roleplace roleplace--unavailable"><p>' . esc_html__( 'Your participation is suspended.', 'roleplace' ) . '</p><p>' . esc_html( $result->suspension_reason . $expiry ) . '</p></div>';
 		}
 
 		ob_start();

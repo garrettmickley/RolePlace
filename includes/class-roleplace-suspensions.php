@@ -4,10 +4,69 @@ defined( 'ABSPATH' ) || exit;
 
 final class RolePlace_Suspensions {
 	public static function register(): void {
+		add_action( 'admin_menu', array( self::class, 'menu' ) );
+		add_action( 'admin_post_roleplace_create_suspension', array( self::class, 'handle_create' ) );
+		add_action( 'admin_post_roleplace_lift_suspension', array( self::class, 'handle_lift' ) );
 		add_action( 'roleplace_expire_suspensions', array( self::class, 'expire_due' ) );
 		if ( ! wp_next_scheduled( 'roleplace_expire_suspensions' ) ) {
 			wp_schedule_event( time() + HOUR_IN_SECONDS, 'hourly', 'roleplace_expire_suspensions' );
 		}
+	}
+
+	public static function menu(): void {
+		add_management_page( __( 'RolePlace Suspensions', 'roleplace' ), __( 'RolePlace Suspensions', 'roleplace' ), 'roleplace_moderate', 'roleplace-suspensions', array( self::class, 'render' ) );
+	}
+
+	public static function render(): void {
+		if ( ! RolePlace_Authorization::can_moderate() ) {
+			wp_die( esc_html__( 'You are not allowed to manage RolePlace suspensions.', 'roleplace' ), '', array( 'response' => 403 ) );
+		}
+		global $wpdb;
+		$table = RolePlace_Installer::tables()['suspensions'];
+		$rows = $wpdb->get_results( "SELECT * FROM `$table` WHERE status = 'active' ORDER BY created_at ASC, id ASC LIMIT 100" );
+		?>
+		<div class="wrap">
+			<h1><?php esc_html_e( 'RolePlace Suspensions', 'roleplace' ); ?></h1>
+			<h2><?php esc_html_e( 'Suspend a participant', 'roleplace' ); ?></h2>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="roleplace_create_suspension">
+				<input type="hidden" name="command_uuid" value="<?php echo esc_attr( wp_generate_uuid4() ); ?>">
+				<input type="hidden" name="suspension_uuid" value="<?php echo esc_attr( wp_generate_uuid4() ); ?>">
+				<?php wp_nonce_field( 'roleplace_create_suspension' ); ?>
+				<p><label><?php esc_html_e( 'WordPress user ID', 'roleplace' ); ?> <input type="number" min="1" name="user_id" required></label></p>
+				<p><label><?php esc_html_e( 'Ends at (optional, UTC)', 'roleplace' ); ?> <input type="datetime-local" name="expires_at"></label></p>
+				<p><label><?php esc_html_e( 'Public reason', 'roleplace' ); ?><br><textarea name="public_reason" maxlength="500" rows="3" required></textarea></label></p>
+				<p><label><?php esc_html_e( 'Private moderator note', 'roleplace' ); ?><br><textarea name="private_note" maxlength="2000" rows="3"></textarea></label></p>
+				<p><button class="button button-primary" type="submit"><?php esc_html_e( 'Suspend participant', 'roleplace' ); ?></button></p>
+			</form>
+			<h2><?php esc_html_e( 'Active suspensions', 'roleplace' ); ?></h2>
+			<table class="widefat striped"><thead><tr><th><?php esc_html_e( 'User', 'roleplace' ); ?></th><th><?php esc_html_e( 'Reason', 'roleplace' ); ?></th><th><?php esc_html_e( 'Expiry', 'roleplace' ); ?></th><th><?php esc_html_e( 'Action', 'roleplace' ); ?></th></tr></thead><tbody>
+			<?php foreach ( (array) $rows as $row ) : ?>
+				<tr><td><?php echo esc_html( (string) $row->user_id ); ?></td><td><?php echo esc_html( $row->public_reason ); ?></td><td><?php echo esc_html( $row->expires_at ?: __( 'Indefinite', 'roleplace' ) ); ?></td><td>
+					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+						<input type="hidden" name="action" value="roleplace_lift_suspension"><input type="hidden" name="suspension_uuid" value="<?php echo esc_attr( $row->suspension_uuid ); ?>"><input type="hidden" name="expected_version" value="<?php echo esc_attr( (string) $row->version ); ?>"><input type="hidden" name="command_uuid" value="<?php echo esc_attr( wp_generate_uuid4() ); ?>">
+						<?php wp_nonce_field( 'roleplace_lift_suspension' ); ?><label><?php esc_html_e( 'Public reason', 'roleplace' ); ?> <input type="text" name="public_reason" maxlength="500" required></label> <label><?php esc_html_e( 'Private note', 'roleplace' ); ?> <input type="text" name="private_note" maxlength="2000"></label> <button class="button" type="submit"><?php esc_html_e( 'Lift', 'roleplace' ); ?></button>
+					</form>
+				</td></tr>
+			<?php endforeach; ?>
+			</tbody></table>
+		</div>
+		<?php
+	}
+
+	public static function handle_create(): void {
+		self::authorize_post( 'roleplace_create_suspension' );
+		$user_id = isset( $_POST['user_id'] ) ? absint( $_POST['user_id'] ) : 0;
+		$raw_expiry = isset( $_POST['expires_at'] ) && is_string( $_POST['expires_at'] ) ? sanitize_text_field( wp_unslash( $_POST['expires_at'] ) ) : '';
+		$expires_at = '' === $raw_expiry ? null : strtotime( $raw_expiry . ' UTC' );
+		$result = self::create( $user_id, false === $expires_at ? 0 : $expires_at, self::post_text( 'public_reason' ), self::post_text( 'private_note' ), self::post_text( 'suspension_uuid' ), self::post_text( 'command_uuid' ) );
+		self::redirect_with_result( $result );
+	}
+
+	public static function handle_lift(): void {
+		self::authorize_post( 'roleplace_lift_suspension' );
+		$result = self::lift( self::post_text( 'suspension_uuid' ), isset( $_POST['expected_version'] ) ? absint( $_POST['expected_version'] ) : 0, self::post_text( 'public_reason' ), self::post_text( 'private_note' ), self::post_text( 'command_uuid' ) );
+		self::redirect_with_result( $result );
 	}
 
 	public static function effective_for_user( int $user_id ): object|false|null {
@@ -24,7 +83,7 @@ final class RolePlace_Suspensions {
 
 	public static function create( int $user_id, ?int $expires_at, string $public_reason, string $private_note, string $suspension_uuid, string $command_uuid ): array|false {
 		global $wpdb;
-		if ( ! RolePlace_Authorization::can_moderate() || '' === trim( $public_reason ) || strlen( $public_reason ) > 500 || strlen( $private_note ) > 2000 || ! self::valid_uuid( $suspension_uuid ) ) return false;
+		if ( ! RolePlace_Authorization::can_moderate() || $user_id < 1 || ! get_user_by( 'id', $user_id ) || '' === trim( $public_reason ) || strlen( $public_reason ) > 500 || strlen( $private_note ) > 2000 || ! self::valid_uuid( $suspension_uuid ) || ! self::valid_uuid( $command_uuid ) ) return false;
 		self::effective_for_user( $user_id );
 		if ( ! RolePlace_Locks::ensure_user_guard( $user_id ) ) return false;
 		$place_id = self::place_id();
@@ -57,7 +116,7 @@ final class RolePlace_Suspensions {
 
 	public static function lift( string $suspension_uuid, int $expected_version, string $public_reason, string $private_note, string $command_uuid ): array|false {
 		global $wpdb;
-		if ( ! RolePlace_Authorization::can_moderate() || '' === trim( $public_reason ) ) return false;
+		if ( ! RolePlace_Authorization::can_moderate() || '' === trim( $public_reason ) || strlen( $public_reason ) > 500 || strlen( $private_note ) > 2000 || ! self::valid_uuid( $command_uuid ) ) return false;
 		$table = RolePlace_Installer::tables()['suspensions'];
 		$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM `$table` WHERE suspension_uuid = %s", $suspension_uuid ) );
 		if ( ! $row || ! RolePlace_Locks::ensure_user_guard( (int) $row->user_id ) ) return false;
@@ -111,4 +170,20 @@ final class RolePlace_Suspensions {
 
 	private static function place_id(): int { global $wpdb; return (int) $wpdb->get_var( 'SELECT id FROM `' . RolePlace_Installer::tables()['places'] . '` ORDER BY id ASC LIMIT 1' ); }
 	private static function valid_uuid( string $value ): bool { return 1 === preg_match( '/^[0-9a-f-]{36}$/i', $value ); }
+
+	private static function authorize_post( string $action ): void {
+		if ( ! RolePlace_Authorization::can_moderate() || ! check_admin_referer( $action ) ) {
+			wp_die( esc_html__( 'The suspension request was not authorized.', 'roleplace' ), '', array( 'response' => 403 ) );
+		}
+	}
+
+	private static function post_text( string $key ): string {
+		return isset( $_POST[ $key ] ) && is_string( $_POST[ $key ] ) ? sanitize_textarea_field( wp_unslash( $_POST[ $key ] ) ) : '';
+	}
+
+	private static function redirect_with_result( array|false $result ): void {
+		$status = is_array( $result ) && in_array( $result['state'] ?? '', array( 'completed', 'pending' ), true ) ? (string) $result['state'] : 'failed';
+		wp_safe_redirect( add_query_arg( 'roleplace_result', $status, admin_url( 'tools.php?page=roleplace-suspensions' ) ) );
+		exit;
+	}
 }
