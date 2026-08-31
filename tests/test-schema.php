@@ -29,6 +29,7 @@ class RolePlace_Schema_Test extends WP_UnitTestCase {
 			$engine = $wpdb->get_var( $wpdb->prepare( 'SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s', $table ) );
 			$this->assertSame( 'innodb', strtolower( (string) $engine ), $table );
 		}
+		$this->assertTrue( RolePlace_Installer::verify_beta_additive_schema() );
 
 		$expected = array(
 			'places'     => array( 'PRIMARY', 'place_uuid' ),

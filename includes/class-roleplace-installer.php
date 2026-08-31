@@ -13,7 +13,18 @@ final class RolePlace_Installer {
 			'characters' => $wpdb->prefix . 'roleplace_characters',
 			'messages'   => $wpdb->prefix . 'roleplace_messages',
 			'presence'   => $wpdb->prefix . 'roleplace_presence',
+			'user_guards' => $wpdb->prefix . 'roleplace_user_guards',
+			'name_history' => $wpdb->prefix . 'roleplace_character_name_history',
+			'character_requests' => $wpdb->prefix . 'roleplace_character_requests',
+			'reports'     => $wpdb->prefix . 'roleplace_reports',
+			'suspensions' => $wpdb->prefix . 'roleplace_suspensions',
+			'commands'    => $wpdb->prefix . 'roleplace_commands',
+			'audit_events' => $wpdb->prefix . 'roleplace_audit_events',
 		);
+	}
+
+	public static function alpha_tables(): array {
+		return array_intersect_key( self::tables(), array_flip( array( 'places', 'characters', 'messages', 'presence' ) ) );
 	}
 
 	public static function activate(): void {
@@ -59,7 +70,7 @@ final class RolePlace_Installer {
 		global $wpdb;
 		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 
-		$tables  = self::tables();
+		$tables  = self::alpha_tables();
 		foreach ( $tables as $table ) {
 			if ( 1 !== preg_match( '/^[A-Za-z0-9_]+$/', $table ) ) {
 				throw new RuntimeException( 'A RolePlace table name is not safe to use.' );
@@ -140,7 +151,214 @@ final class RolePlace_Installer {
 		self::ensure_place( $tables['places'] );
 	}
 
-	public static function verify_schema(): bool {
+	public static function install_beta_additive_schema(): void {
+		global $wpdb;
+		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+
+		$tables  = self::tables();
+		$collate = $wpdb->get_charset_collate();
+		$sql     = array(
+			"CREATE TABLE {$tables['characters']} (
+				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+				uuid char(36) NOT NULL,
+				user_id bigint(20) unsigned NULL,
+				active_user_id bigint(20) unsigned NULL,
+				name varchar(80) NOT NULL,
+				name_key varchar(191) NOT NULL,
+				status varchar(16) NOT NULL DEFAULT 'active',
+				version bigint(20) unsigned NOT NULL DEFAULT 1,
+				retired_at datetime NULL DEFAULT NULL,
+				anonymized_at datetime NULL DEFAULT NULL,
+				created_at datetime NOT NULL,
+				updated_at datetime NOT NULL,
+				PRIMARY KEY  (id),
+				UNIQUE KEY character_uuid (uuid),
+				UNIQUE KEY character_user (user_id),
+				UNIQUE KEY character_name_key (name_key)
+			) $collate ENGINE=InnoDB;",
+			"CREATE TABLE {$tables['messages']} (
+				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+				message_uuid char(36) NULL DEFAULT NULL,
+				place_id bigint(20) unsigned NOT NULL,
+				sequence bigint(20) unsigned NOT NULL,
+				character_id bigint(20) unsigned NOT NULL,
+				character_name varchar(80) NOT NULL,
+				submission_uuid char(36) NOT NULL,
+				action text NULL,
+				dialogue text NULL,
+				visibility varchar(16) NOT NULL DEFAULT 'visible',
+				visibility_version bigint(20) unsigned NOT NULL DEFAULT 1,
+				hidden_at datetime NULL DEFAULT NULL,
+				hidden_by_user_id bigint(20) unsigned NULL DEFAULT NULL,
+				visibility_public_reason varchar(500) NULL DEFAULT NULL,
+				visibility_private_note varchar(2000) NULL DEFAULT NULL,
+				created_at datetime NOT NULL,
+				updated_at datetime NULL DEFAULT NULL,
+				PRIMARY KEY  (id),
+				UNIQUE KEY place_sequence (place_id,sequence),
+				UNIQUE KEY place_character_submission (place_id,character_id,submission_uuid),
+				KEY place_arrival (place_id,created_at,sequence)
+			) $collate ENGINE=InnoDB;",
+			"CREATE TABLE {$tables['user_guards']} (
+				user_id bigint(20) unsigned NOT NULL,
+				created_at datetime NOT NULL,
+				updated_at datetime NOT NULL,
+				PRIMARY KEY  (user_id)
+			) $collate ENGINE=InnoDB;",
+			"CREATE TABLE {$tables['name_history']} (
+				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+				character_id bigint(20) unsigned NOT NULL,
+				history_version bigint(20) unsigned NOT NULL,
+				current_guard tinyint unsigned NULL DEFAULT NULL,
+				name varchar(80) NOT NULL,
+				name_key varchar(191) NOT NULL,
+				valid_from datetime NOT NULL,
+				valid_until datetime NULL DEFAULT NULL,
+				changed_by_user_id bigint(20) unsigned NULL DEFAULT NULL,
+				change_source varchar(24) NOT NULL,
+				created_at datetime NOT NULL,
+				PRIMARY KEY  (id)
+			) $collate ENGINE=InnoDB;",
+			"CREATE TABLE {$tables['character_requests']} (
+				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+				request_uuid char(36) NOT NULL,
+				creation_idempotency_uuid char(36) NOT NULL,
+				place_id bigint(20) unsigned NOT NULL,
+				character_id bigint(20) unsigned NOT NULL,
+				requesting_user_id bigint(20) unsigned NULL DEFAULT NULL,
+				request_type varchar(16) NOT NULL,
+				requested_name varchar(80) NULL DEFAULT NULL,
+				requested_name_key varchar(191) NULL DEFAULT NULL,
+				participant_note varchar(1000) NULL DEFAULT NULL,
+				status varchar(16) NOT NULL DEFAULT 'open',
+				open_guard tinyint unsigned NULL DEFAULT 1,
+				version bigint(20) unsigned NOT NULL DEFAULT 1,
+				assigned_user_id bigint(20) unsigned NULL DEFAULT NULL,
+				public_reason varchar(500) NULL DEFAULT NULL,
+				private_note varchar(2000) NULL DEFAULT NULL,
+				resolved_by_user_id bigint(20) unsigned NULL DEFAULT NULL,
+				created_at datetime NOT NULL,
+				updated_at datetime NOT NULL,
+				resolved_at datetime NULL DEFAULT NULL,
+				PRIMARY KEY  (id)
+			) $collate ENGINE=InnoDB;",
+			"CREATE TABLE {$tables['reports']} (
+				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+				report_uuid char(36) NOT NULL,
+				creation_idempotency_uuid char(36) NOT NULL,
+				place_id bigint(20) unsigned NOT NULL,
+				message_id bigint(20) unsigned NOT NULL,
+				message_uuid char(36) NOT NULL,
+				message_visibility_at_report varchar(16) NOT NULL,
+				reporting_user_id bigint(20) unsigned NULL DEFAULT NULL,
+				reporting_character_id bigint(20) unsigned NOT NULL,
+				category varchar(32) NOT NULL,
+				participant_note varchar(1000) NULL DEFAULT NULL,
+				status varchar(16) NOT NULL DEFAULT 'open',
+				open_guard tinyint unsigned NULL DEFAULT 1,
+				version bigint(20) unsigned NOT NULL DEFAULT 1,
+				assigned_user_id bigint(20) unsigned NULL DEFAULT NULL,
+				resolution_action varchar(32) NULL DEFAULT NULL,
+				public_reason varchar(500) NULL DEFAULT NULL,
+				private_note varchar(2000) NULL DEFAULT NULL,
+				resolved_by_user_id bigint(20) unsigned NULL DEFAULT NULL,
+				created_at datetime NOT NULL,
+				updated_at datetime NOT NULL,
+				resolved_at datetime NULL DEFAULT NULL,
+				PRIMARY KEY  (id)
+			) $collate ENGINE=InnoDB;",
+			"CREATE TABLE {$tables['suspensions']} (
+				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+				suspension_uuid char(36) NOT NULL,
+				place_id bigint(20) unsigned NOT NULL,
+				user_id bigint(20) unsigned NULL DEFAULT NULL,
+				active_user_guard bigint(20) unsigned NULL DEFAULT NULL,
+				status varchar(16) NOT NULL DEFAULT 'active',
+				version bigint(20) unsigned NOT NULL DEFAULT 1,
+				public_reason varchar(500) NOT NULL,
+				private_note varchar(2000) NULL DEFAULT NULL,
+				starts_at datetime NOT NULL,
+				expires_at datetime NULL DEFAULT NULL,
+				created_by_user_id bigint(20) unsigned NULL DEFAULT NULL,
+				resolved_by_user_id bigint(20) unsigned NULL DEFAULT NULL,
+				created_at datetime NOT NULL,
+				updated_at datetime NOT NULL,
+				resolved_at datetime NULL DEFAULT NULL,
+				PRIMARY KEY  (id)
+			) $collate ENGINE=InnoDB;",
+			"CREATE TABLE {$tables['commands']} (
+				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+				command_uuid char(36) NOT NULL,
+				place_id bigint(20) unsigned NOT NULL,
+				actor_user_id bigint(20) unsigned NULL DEFAULT NULL,
+				actor_character_id bigint(20) unsigned NULL DEFAULT NULL,
+				command_type varchar(64) NOT NULL,
+				target_type varchar(32) NOT NULL,
+				target_uuid char(36) NOT NULL,
+				status varchar(16) NOT NULL DEFAULT 'pending',
+				attempt_count int unsigned NOT NULL DEFAULT 0,
+				lease_uuid char(36) NULL DEFAULT NULL,
+				lease_expires_at datetime NULL DEFAULT NULL,
+				last_error_code varchar(64) NULL DEFAULT NULL,
+				result_code varchar(64) NULL DEFAULT NULL,
+				result_subject_type varchar(32) NULL DEFAULT NULL,
+				result_subject_uuid char(36) NULL DEFAULT NULL,
+				result_version bigint(20) unsigned NULL DEFAULT NULL,
+				result_payload text NULL,
+				created_at datetime NOT NULL,
+				updated_at datetime NOT NULL,
+				completed_at datetime NULL DEFAULT NULL,
+				PRIMARY KEY  (id)
+			) $collate ENGINE=InnoDB;",
+			"CREATE TABLE {$tables['audit_events']} (
+				id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+				event_uuid char(36) NOT NULL,
+				command_uuid char(36) NULL DEFAULT NULL,
+				place_id bigint(20) unsigned NOT NULL,
+				actor_user_id bigint(20) unsigned NULL DEFAULT NULL,
+				actor_label varchar(191) NULL DEFAULT NULL,
+				actor_type varchar(16) NOT NULL,
+				subject_type varchar(32) NOT NULL,
+				subject_id bigint(20) unsigned NULL DEFAULT NULL,
+				subject_uuid char(36) NULL DEFAULT NULL,
+				subject_user_id bigint(20) unsigned NULL DEFAULT NULL,
+				event_type varchar(64) NOT NULL,
+				public_reason varchar(500) NULL DEFAULT NULL,
+				private_note varchar(2000) NULL DEFAULT NULL,
+				before_state text NULL,
+				after_state text NULL,
+				created_at datetime NOT NULL,
+				PRIMARY KEY  (id)
+			) $collate ENGINE=InnoDB;",
+		);
+
+		foreach ( $sql as $statement ) {
+			dbDelta( $statement );
+		}
+	}
+
+	public static function verify_beta_additive_schema(): bool {
+		global $wpdb;
+		$required_columns = array(
+			'characters' => array( 'active_user_id', 'status', 'version', 'retired_at', 'anonymized_at' ),
+			'messages'   => array( 'message_uuid', 'visibility', 'visibility_version', 'hidden_at', 'hidden_by_user_id', 'visibility_public_reason', 'visibility_private_note', 'updated_at' ),
+		);
+		foreach ( $required_columns as $key => $columns ) {
+			$actual = $wpdb->get_col( "SHOW COLUMNS FROM `" . self::tables()[ $key ] . '`', 0 );
+			if ( array_diff( $columns, $actual ) ) {
+				return false;
+			}
+		}
+		foreach ( array_diff_key( self::tables(), self::alpha_tables() ) as $table ) {
+			$engine = $wpdb->get_var( $wpdb->prepare( 'SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s', $table ) );
+			if ( 'innodb' !== strtolower( (string) $engine ) ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	public static function verify_alpha_schema(): bool {
 		global $wpdb;
 		$required = array(
 			'places'     => array( 'PRIMARY', 'place_uuid' ),
@@ -148,7 +366,7 @@ final class RolePlace_Installer {
 			'messages'   => array( 'PRIMARY', 'place_sequence', 'place_character_submission', 'place_arrival' ),
 			'presence'   => array( 'PRIMARY' ),
 		);
-		foreach ( self::tables() as $key => $table ) {
+		foreach ( self::alpha_tables() as $key => $table ) {
 			$engine = $wpdb->get_var( $wpdb->prepare( 'SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s', $table ) );
 			if ( 'innodb' !== strtolower( (string) $engine ) ) {
 				return false;
@@ -161,6 +379,10 @@ final class RolePlace_Installer {
 			}
 		}
 		return true;
+	}
+
+	public static function verify_schema(): bool {
+		return self::verify_alpha_schema() && self::verify_beta_additive_schema();
 	}
 
 	private static function probe_transactions( string $table ): void {

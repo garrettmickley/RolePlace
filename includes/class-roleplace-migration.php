@@ -71,7 +71,11 @@ final class RolePlace_Migration {
 		return array(
 			'00_alpha_schema' => array(
 				'apply'  => array( 'RolePlace_Installer', 'install_alpha_schema' ),
-				'verify' => array( 'RolePlace_Installer', 'verify_schema' ),
+				'verify' => array( 'RolePlace_Installer', 'verify_alpha_schema' ),
+			),
+			'10_beta_additive_schema' => array(
+				'apply'  => array( 'RolePlace_Installer', 'install_beta_additive_schema' ),
+				'verify' => array( 'RolePlace_Installer', 'verify_beta_additive_schema' ),
 			),
 		);
 	}
