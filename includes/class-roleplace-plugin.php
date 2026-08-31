@@ -10,6 +10,7 @@ final class RolePlace_Plugin {
 		RolePlace_Settings::register();
 		add_action( 'admin_init', array( 'RolePlace_Installer', 'maybe_upgrade' ), 1 );
 		RolePlace_Blocks::register_hooks( self::$coordinator );
+		RolePlace_Archive::register();
 		add_action( 'template_redirect', array( self::$coordinator, 'prepare' ), 1 );
 		add_filter( 'wp_speculation_rules_href_exclude_paths', array( self::class, 'exclude_place_from_speculation' ), 10, 2 );
 		add_action( 'deleted_user', array( self::class, 'deleted_user' ) );

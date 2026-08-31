@@ -511,6 +511,7 @@ final class RolePlace_Installer {
 			array( $tables['messages'], 'archive_time', 'KEY `archive_time` (`place_id`,`created_at`,`id`)' ),
 			array( $tables['messages'], 'archive_character', 'KEY `archive_character` (`place_id`,`character_id`,`created_at`,`id`)' ),
 			array( $tables['messages'], 'delivery_visibility', 'KEY `delivery_visibility` (`place_id`,`sequence`,`visibility`)' ),
+			array( $tables['messages'], 'archive_text', 'FULLTEXT KEY `archive_text` (`character_name`,`action`,`dialogue`)' ),
 			array( $tables['name_history'], 'character_version', 'UNIQUE KEY `character_version` (`character_id`,`history_version`)' ),
 			array( $tables['name_history'], 'character_current', 'UNIQUE KEY `character_current` (`character_id`,`current_guard`)' ),
 			array( $tables['name_history'], 'name_lookup', 'KEY `name_lookup` (`name_key`,`id`)' ),
@@ -537,7 +538,7 @@ final class RolePlace_Installer {
 	public static function verify_beta_indexes(): bool {
 		$tables = self::tables();
 		$required = array(
-			'messages' => array( 'message_uuid', 'archive_time', 'archive_character', 'delivery_visibility' ),
+			'messages' => array( 'message_uuid', 'archive_time', 'archive_character', 'delivery_visibility', 'archive_text' ),
 			'name_history' => array( 'character_version', 'character_current', 'name_lookup' ),
 			'character_requests' => array( 'request_uuid', 'open_request_guard', 'request_queue' ),
 			'reports' => array( 'report_uuid', 'open_report_guard', 'report_queue' ),

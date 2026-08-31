@@ -43,4 +43,12 @@ final class RolePlace_Locks {
 		$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM `$table` WHERE place_id = %d AND character_id = %d FOR UPDATE", $place_id, $character_id ) );
 		return '' !== $wpdb->last_error ? false : $row;
 	}
+
+	public static function lock_message( string $message_uuid, int $place_id ): object|false|null {
+		global $wpdb;
+		$table = RolePlace_Installer::tables()['messages'];
+		$wpdb->last_error = '';
+		$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM `$table` WHERE message_uuid = %s AND place_id = %d FOR UPDATE", $message_uuid, $place_id ) );
+		return '' !== $wpdb->last_error ? false : $row;
+	}
 }
