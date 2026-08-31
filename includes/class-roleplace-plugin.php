@@ -15,6 +15,7 @@ final class RolePlace_Plugin {
 		RolePlace_Suspensions::register();
 		RolePlace_Character_Requests::register();
 		RolePlace_Characters::register();
+		RolePlace_Privacy::register();
 		add_action( 'template_redirect', array( self::$coordinator, 'prepare' ), 1 );
 		add_filter( 'wp_speculation_rules_href_exclude_paths', array( self::class, 'exclude_place_from_speculation' ), 10, 2 );
 		add_action( 'deleted_user', array( self::class, 'deleted_user' ) );
