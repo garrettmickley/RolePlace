@@ -171,6 +171,9 @@ final class RolePlace_Coordinator {
 		$name_key = $this->lower( $name );
 		$now      = gmdate( 'Y-m-d H:i:s' );
 		$user_id  = get_current_user_id();
+		if ( ! RolePlace_Locks::ensure_user_guard( $user_id ) ) {
+			return $this->database_failure( 'character guard creation', $args, 'needs_character' );
+		}
 
 		if ( ! $this->begin() ) {
 			return $this->database_failure( 'character transaction start', $args, 'needs_character' );
@@ -179,6 +182,9 @@ final class RolePlace_Coordinator {
 			$place = $this->locked_place();
 			if ( ! $place ) {
 				throw new RuntimeException( 'place lock' );
+			}
+			if ( ! RolePlace_Locks::lock_user( $user_id ) ) {
+				throw new RuntimeException( 'user guard lock' );
 			}
 			$existing_user = $this->checked_row( $wpdb->prepare( "SELECT id FROM `{$tables['characters']}` WHERE user_id = %d", $user_id ) );
 			if ( false === $existing_user ) {
@@ -271,6 +277,9 @@ final class RolePlace_Coordinator {
 		$tables = RolePlace_Installer::tables();
 		$now_ts = time();
 		$now    = gmdate( 'Y-m-d H:i:s', $now_ts );
+		if ( ! RolePlace_Locks::ensure_user_guard( (int) $character->user_id ) ) {
+			return $this->database_failure( 'conversation guard creation', array( 'character' => $character ), 'ready' );
+		}
 		if ( ! $this->begin() ) {
 			return $this->database_failure( 'conversation transaction start', array( 'character' => $character, 'action' => (string) $action, 'dialogue' => (string) $dialogue ), 'ready' );
 		}
@@ -279,6 +288,9 @@ final class RolePlace_Coordinator {
 			$place = $this->locked_place();
 			if ( ! $place ) {
 				throw new RuntimeException( 'place lock' );
+			}
+			if ( ! RolePlace_Locks::lock_user( (int) $character->user_id ) ) {
+				throw new RuntimeException( 'user guard lock' );
 			}
 			$presence = $this->checked_row( $wpdb->prepare( "SELECT * FROM `{$tables['presence']}` WHERE place_id = %d AND character_id = %d FOR UPDATE", $place->id, $character->id ) );
 			if ( false === $presence ) {

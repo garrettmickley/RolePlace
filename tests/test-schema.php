@@ -2,10 +2,12 @@
 
 class RolePlace_Schema_Test extends WP_UnitTestCase {
 	public function test_migration_records_verified_completion(): void {
+		global $wpdb;
 		$this->assertSame( 'complete', get_option( RolePlace_Migration::STATUS_OPTION ) );
 		$this->assertSame( ROLEPLACE_SCHEMA_VERSION, (string) get_option( 'roleplace_schema_version' ) );
 		$this->assertSame( '1', (string) get_option( RolePlace_Migration::WRITES_OPTION ) );
 		$this->assertTrue( RolePlace_Installer::is_ready() );
+		$this->assertContains( 'PRIMARY', $wpdb->get_col( 'SHOW INDEX FROM `' . RolePlace_Installer::tables()['user_guards'] . '`', 2 ) );
 	}
 
 	public function test_incomplete_migration_enters_maintenance_without_lifecycle(): void {

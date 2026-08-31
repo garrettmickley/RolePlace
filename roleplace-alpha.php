@@ -26,6 +26,7 @@ define( 'ROLEPLACE_DIALOGUE_MAX_LENGTH', 1000 );
 require_once ROLEPLACE_DIR . 'includes/class-roleplace-result.php';
 require_once ROLEPLACE_DIR . 'includes/class-roleplace-installer.php';
 require_once ROLEPLACE_DIR . 'includes/class-roleplace-migration.php';
+require_once ROLEPLACE_DIR . 'includes/class-roleplace-locks.php';
 require_once ROLEPLACE_DIR . 'includes/class-roleplace-settings.php';
 require_once ROLEPLACE_DIR . 'includes/class-roleplace-coordinator.php';
 require_once ROLEPLACE_DIR . 'includes/class-roleplace-blocks.php';
