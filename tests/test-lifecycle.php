@@ -64,6 +64,31 @@ class RolePlace_Lifecycle_Test extends WP_UnitTestCase {
 		$this->assertSame( 0, $this->horizon() );
 	}
 
+	public function test_returning_limit_counts_visible_rows_and_advances_hidden_rows(): void {
+		$this->invoke_conversation( 'GET' );
+		$this->insert_message_with_visibility( 1, 'Hidden one', 'hidden' );
+		$this->insert_message_with_visibility( 2, 'Visible one', 'visible' );
+		$this->insert_message_with_visibility( 3, 'Hidden two', 'hidden' );
+		$this->insert_message_with_visibility( 4, 'Visible two', 'visible' );
+		add_filter( 'roleplace_returning_batch_limit', static fn(): int => 1 );
+		$result = $this->invoke_conversation( 'GET' );
+		remove_all_filters( 'roleplace_returning_batch_limit' );
+		$this->assertSame( array( 2 ), array_map( 'intval', wp_list_pluck( $result->messages, 'sequence' ) ) );
+		$this->assertSame( 3, $this->horizon() );
+		$result = $this->invoke_conversation( 'GET' );
+		$this->assertSame( array( 4 ), array_map( 'intval', wp_list_pluck( $result->messages, 'sequence' ) ) );
+		$this->assertSame( 4, $this->horizon() );
+	}
+
+	public function test_unlimited_return_consumes_a_stream_of_only_hidden_rows(): void {
+		$this->invoke_conversation( 'GET' );
+		$this->insert_message_with_visibility( 1, 'Hidden one', 'hidden' );
+		$this->insert_message_with_visibility( 2, 'Hidden two', 'hidden' );
+		$result = $this->invoke_conversation( 'GET' );
+		$this->assertEmpty( $result->messages );
+		$this->assertSame( 2, $this->horizon() );
+	}
+
 	private function invoke_conversation( string $method ): RolePlace_Result {
 		$coordinator = new RolePlace_Coordinator();
 		$method_ref  = new ReflectionMethod( $coordinator, 'conversation' );
@@ -76,6 +101,14 @@ class RolePlace_Lifecycle_Test extends WP_UnitTestCase {
 		$place  = $wpdb->get_row( "SELECT * FROM `{$tables['places']}` ORDER BY id ASC LIMIT 1" );
 		$wpdb->update( $tables['places'], array( 'next_message_sequence' => $sequence ), array( 'id' => $place->id ) );
 		$wpdb->insert( $tables['messages'], array( 'place_id' => $place->id, 'sequence' => $sequence, 'character_id' => $this->character->id, 'character_name' => $name, 'submission_uuid' => wp_generate_uuid4(), 'action' => $action, 'dialogue' => $dialogue, 'created_at' => gmdate( 'Y-m-d H:i:s' ) ) );
+	}
+
+	private function insert_message_with_visibility( int $sequence, string $name, string $visibility ): void {
+		global $wpdb;
+		$tables = RolePlace_Installer::tables();
+		$place  = $wpdb->get_row( "SELECT * FROM `{$tables['places']}` ORDER BY id ASC LIMIT 1" );
+		$wpdb->update( $tables['places'], array( 'next_message_sequence' => $sequence ), array( 'id' => $place->id ) );
+		$wpdb->insert( $tables['messages'], array( 'message_uuid' => wp_generate_uuid4(), 'place_id' => $place->id, 'sequence' => $sequence, 'character_id' => $this->character->id, 'character_name' => $name, 'submission_uuid' => wp_generate_uuid4(), 'visibility' => $visibility, 'created_at' => gmdate( 'Y-m-d H:i:s' ), 'updated_at' => gmdate( 'Y-m-d H:i:s' ) ) );
 	}
 
 	private function horizon(): int {

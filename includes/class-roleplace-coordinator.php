@@ -346,8 +346,9 @@ final class RolePlace_Coordinator {
 				$state    = 'arrival';
 			} else {
 				$limit    = max( 0, (int) apply_filters( 'roleplace_returning_batch_limit', 0 ) );
-				$messages = $this->returning_messages( (int) $place->id, (int) $presence->last_seen_sequence, $upper, $limit );
-				$horizon  = $messages && $limit > 0 ? (int) end( $messages )->sequence : $upper;
+				$delivery = $this->returning_messages( (int) $place->id, (int) $presence->last_seen_sequence, $upper, $limit );
+				$messages = false === $delivery ? false : $delivery['messages'];
+				$horizon  = false === $delivery ? $upper : (int) $delivery['horizon'];
 				$state    = 'ready';
 			}
 			if ( false === $messages ) {
@@ -385,18 +386,35 @@ final class RolePlace_Coordinator {
 		if ( 0 === $limit ) {
 			return array();
 		}
-		$rows = $this->checked_results( $wpdb->prepare( "SELECT sequence, character_name, action, dialogue, created_at FROM `$table` WHERE place_id = %d AND sequence <= %d AND created_at >= %s ORDER BY sequence DESC LIMIT %d", $place_id, $upper, $since, $limit ) );
+		$rows = $this->checked_results( $wpdb->prepare( "SELECT message_uuid, sequence, character_name, action, dialogue, created_at FROM `$table` WHERE place_id = %d AND sequence <= %d AND created_at >= %s AND visibility = 'visible' ORDER BY sequence DESC LIMIT %d", $place_id, $upper, $since, $limit ) );
 		return false === $rows ? false : array_reverse( $rows );
 	}
 
 	private function returning_messages( int $place_id, int $lower, int $upper, int $limit ): array|false {
 		global $wpdb;
 		$table = RolePlace_Installer::tables()['messages'];
-		$sql   = $wpdb->prepare( "SELECT sequence, character_name, action, dialogue, created_at FROM `$table` WHERE place_id = %d AND sequence > %d AND sequence <= %d ORDER BY sequence ASC", $place_id, $lower, $upper );
-		if ( $limit > 0 ) {
-			$sql .= $wpdb->prepare( ' LIMIT %d', $limit );
+		$rows = $this->checked_results( $wpdb->prepare( "SELECT message_uuid, sequence, character_name, action, dialogue, visibility, created_at FROM `$table` WHERE place_id = %d AND sequence > %d AND sequence <= %d ORDER BY sequence ASC", $place_id, $lower, $upper ) );
+		if ( false === $rows ) {
+			return false;
 		}
-		return $this->checked_results( $sql );
+		$messages = array();
+		$horizon = $lower;
+		foreach ( $rows as $row ) {
+			if ( 'hidden' === $row->visibility ) {
+				$horizon = (int) $row->sequence;
+				continue;
+			}
+			if ( $limit > 0 && count( $messages ) >= $limit ) {
+				break;
+			}
+			unset( $row->visibility );
+			$messages[] = $row;
+			$horizon = (int) $row->sequence;
+		}
+		if ( $horizon < $upper && ( 0 === $limit || count( $messages ) < $limit ) ) {
+			$horizon = $upper;
+		}
+		return array( 'messages' => $messages, 'horizon' => $horizon );
 	}
 
 	private function locked_place(): object|false {
