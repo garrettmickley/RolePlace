@@ -9,6 +9,79 @@ final class RolePlace_Reports {
 	public static function register(): void {
 		add_action( 'rest_api_init', array( self::class, 'rest_routes' ) );
 		add_action( 'admin_post_roleplace_create_report', array( self::class, 'handle_fallback' ) );
+		add_action( 'admin_menu', array( self::class, 'menu' ) );
+		add_action( 'admin_post_roleplace_moderate_report', array( self::class, 'handle_moderation' ) );
+	}
+
+	public static function menu(): void {
+		add_management_page( __( 'RolePlace Reports', 'roleplace' ), __( 'RolePlace Reports', 'roleplace' ), 'roleplace_moderate', 'roleplace-reports', array( self::class, 'render_admin' ) );
+	}
+
+	public static function assign( string $report_uuid, int $expected_version, int $assignee_user_id, string $command_uuid ): array|false {
+		return self::moderate( $report_uuid, $expected_version, 'assign', 'none', '', '', $command_uuid, $assignee_user_id );
+	}
+
+	public static function resolve( string $report_uuid, int $expected_version, string $resolution_action, string $public_reason, string $private_note, string $command_uuid ): array|false {
+		return self::moderate( $report_uuid, $expected_version, 'resolve', $resolution_action, $public_reason, $private_note, $command_uuid, null );
+	}
+
+	public static function dismiss( string $report_uuid, int $expected_version, string $public_reason, string $private_note, string $command_uuid ): array|false {
+		return self::moderate( $report_uuid, $expected_version, 'dismiss', 'none', $public_reason, $private_note, $command_uuid, null );
+	}
+
+	private static function moderate( string $report_uuid, int $expected_version, string $action, string $resolution_action, string $public_reason, string $private_note, string $command_uuid, ?int $assignee_user_id ): array|false {
+		global $wpdb;
+		if ( ! RolePlace_Authorization::can_moderate() || ! self::valid_uuid( $command_uuid ) || ! in_array( $action, array( 'assign', 'resolve', 'dismiss' ), true ) || ! in_array( $resolution_action, array( 'none', 'hide_message' ), true ) || ( 'assign' !== $action && ( '' === trim( $public_reason ) || strlen( $public_reason ) > 500 || strlen( $private_note ) > 2000 ) ) ) return false;
+		$t = RolePlace_Installer::tables();
+		$report = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM `{$t['reports']}` WHERE report_uuid = %s", $report_uuid ) );
+		if ( ! $report ) return false;
+		$user_id = (int) $report->reporting_user_id;
+		if ( $user_id && ! RolePlace_Locks::ensure_user_guard( $user_id ) ) return false;
+		$command_type = 'report.' . $action;
+		$claim = RolePlace_Commands::claim( $command_uuid, (int) $report->place_id, get_current_user_id(), null, $command_type, 'report', $report_uuid );
+		if ( ! $claim || 'claimed' !== $claim['state'] ) return $claim ? array( 'state' => $claim['state'], 'command' => $claim['command'] ?? null ) : false;
+		$lease = $claim['lease_uuid'];
+		$wpdb->query( 'START TRANSACTION' );
+		try {
+			if ( ! RolePlace_Locks::lock_place() || ( $user_id && ! RolePlace_Locks::lock_user( $user_id ) ) ) throw new RuntimeException( 'report_coordination_lock' );
+			$character = RolePlace_Locks::lock_character( (int) $report->reporting_character_id );
+			$message = RolePlace_Locks::lock_message( $report->message_uuid, (int) $report->place_id );
+			$locked = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM `{$t['reports']}` WHERE id = %d FOR UPDATE", $report->id ) );
+			$command = RolePlace_Commands::lock( $command_uuid );
+			if ( ! $character || ! $message || ! $locked || ! $command || $lease !== $command->lease_uuid ) throw new RuntimeException( 'report_domain_lock' );
+			if ( 'open' !== $locked->status || (int) $locked->version !== $expected_version ) throw new DomainException( 'stale_report' );
+			$now = gmdate( 'Y-m-d H:i:s' );
+			$new_version = $expected_version + 1;
+			$message_event = null;
+			if ( 'assign' === $action ) {
+				$updated = $wpdb->query( $wpdb->prepare( "UPDATE `{$t['reports']}` SET assigned_user_id = %d, version = version + 1, updated_at = %s WHERE id = %d AND status = 'open' AND version = %d", $assignee_user_id, $now, $locked->id, $expected_version ) );
+				$event_type = 'report.assigned';
+				$status = 'open';
+			} else {
+				$status = 'resolve' === $action ? 'resolved' : 'dismissed';
+				if ( 'resolve' === $action && 'hide_message' === $resolution_action && 'visible' === $message->visibility ) {
+					$message_version = (int) $message->visibility_version + 1;
+					if ( 1 !== $wpdb->query( $wpdb->prepare( "UPDATE `{$t['messages']}` SET visibility = 'hidden', visibility_version = visibility_version + 1, hidden_at = %s, hidden_by_user_id = %d, visibility_public_reason = %s, visibility_private_note = %s, updated_at = %s WHERE id = %d AND visibility = 'visible' AND visibility_version = %d", $now, get_current_user_id(), $public_reason, '' !== $private_note ? $private_note : null, $now, $message->id, $message->visibility_version ) ) ) throw new DomainException( 'stale_message' );
+					$message_event = array( 'event_type' => 'message.hidden', 'subject_type' => 'message', 'subject_id' => (int) $message->id, 'subject_uuid' => $message->message_uuid, 'before_state' => array( 'visibility' => 'visible', 'version' => (int) $message->visibility_version ), 'after_state' => array( 'visibility' => 'hidden', 'version' => $message_version ) );
+				}
+				$updated = $wpdb->query( $wpdb->prepare( "UPDATE `{$t['reports']}` SET status = %s, open_guard = NULL, version = version + 1, resolution_action = %s, public_reason = %s, private_note = %s, resolved_by_user_id = %d, resolved_at = %s, updated_at = %s WHERE id = %d AND status = 'open' AND version = %d", $status, $resolution_action, $public_reason, '' !== $private_note ? $private_note : null, get_current_user_id(), $now, $now, $locked->id, $expected_version ) );
+				$event_type = 'report.' . $status;
+			}
+			if ( 1 !== $updated ) throw new DomainException( 'stale_report' );
+			if ( ! RolePlace_Commands::complete( $command_uuid, $lease, array( 'code' => $event_type, 'subject_type' => 'report', 'subject_uuid' => $report_uuid, 'version' => $new_version ) ) ) throw new RuntimeException( 'report_command_completion' );
+			if ( $message_event && ! RolePlace_Audit::record( array_merge( $message_event, array( 'command_uuid' => $command_uuid, 'place_id' => (int) $report->place_id, 'actor_user_id' => get_current_user_id(), 'actor_type' => 'moderator', 'public_reason' => $public_reason, 'private_note' => $private_note ) ) ) ) throw new RuntimeException( 'message_audit' );
+			if ( ! RolePlace_Audit::record( array( 'command_uuid' => $command_uuid, 'place_id' => (int) $report->place_id, 'actor_user_id' => get_current_user_id(), 'actor_type' => 'moderator', 'event_type' => $event_type, 'subject_type' => 'report', 'subject_id' => (int) $report->id, 'subject_uuid' => $report_uuid, 'subject_user_id' => $user_id ?: null, 'public_reason' => $public_reason, 'private_note' => $private_note, 'before_state' => array( 'status' => 'open', 'version' => $expected_version, 'assigned_user_id' => $locked->assigned_user_id ), 'after_state' => array( 'status' => $status, 'version' => $new_version, 'assigned_user_id' => $assignee_user_id, 'resolution_action' => $resolution_action ) ) ) ) throw new RuntimeException( 'report_audit' );
+			$wpdb->query( 'COMMIT' );
+			return array( 'state' => 'completed', 'code' => $event_type, 'version' => $new_version );
+		} catch ( DomainException $error ) {
+			$wpdb->query( 'ROLLBACK' );
+			RolePlace_Commands::fail_deterministic( $command_uuid, $lease, $error->getMessage(), array( 'code' => $error->getMessage() ) );
+			return array( 'state' => 'failed', 'code' => $error->getMessage() );
+		} catch ( Throwable $error ) {
+			$wpdb->query( 'ROLLBACK' );
+			RolePlace_Commands::release_retryable( $command_uuid, $lease, 'report_retryable' );
+			return false;
+		}
 	}
 
 	public static function delivery_token( string $message_uuid, string $place_uuid, string $character_uuid, int $user_id, ?int $issued_at = null ): string {
@@ -63,6 +136,27 @@ final class RolePlace_Reports {
 		$status = $result ? __( 'Your report was recorded for Host review.', 'roleplace' ) : __( 'The report could not be recorded. The message may no longer be reportable, or the form may have expired.', 'roleplace' );
 		nocache_headers();
 		wp_die( '<p>' . esc_html( $status ) . '</p><p><a href="' . esc_url( home_url( '/' ) ) . '">' . esc_html__( 'Return to Place', 'roleplace' ) . '</a></p>', esc_html__( 'RolePlace report', 'roleplace' ), array( 'response' => $result ? 200 : 400 ) );
+	}
+
+	public static function render_admin(): void {
+		if ( ! RolePlace_Authorization::can_moderate() ) wp_die( esc_html__( 'You are not allowed to manage reports.', 'roleplace' ), '', array( 'response' => 403 ) );
+		global $wpdb;
+		$t = RolePlace_Installer::tables();
+		$rows = $wpdb->get_results( "SELECT r.*, m.character_name, m.action, m.dialogue, m.visibility AS current_visibility FROM `{$t['reports']}` r INNER JOIN `{$t['messages']}` m ON m.id = r.message_id AND m.place_id = r.place_id WHERE r.status = 'open' ORDER BY r.created_at ASC, r.id ASC LIMIT 100" );
+		?><div class="wrap"><h1><?php esc_html_e( 'RolePlace Reports', 'roleplace' ); ?></h1><table class="widefat striped"><thead><tr><th><?php esc_html_e( 'Message', 'roleplace' ); ?></th><th><?php esc_html_e( 'Report', 'roleplace' ); ?></th><th><?php esc_html_e( 'Moderation', 'roleplace' ); ?></th></tr></thead><tbody><?php foreach ( (array) $rows as $row ) : ?><tr><td><strong><?php echo esc_html( $row->character_name ); ?></strong><br><?php echo esc_html( wp_trim_words( trim( (string) $row->action . ' ' . (string) $row->dialogue ), 40 ) ); ?><br><small><?php echo esc_html( sprintf( __( 'Visibility now: %1$s; when reported: %2$s', 'roleplace' ), $row->current_visibility, $row->message_visibility_at_report ) ); ?></small></td><td><?php echo esc_html( $row->category ); ?><br><?php echo esc_html( (string) $row->participant_note ); ?><?php if ( $row->assigned_user_id ) : ?><br><small><?php echo esc_html( sprintf( __( 'Assigned to user %d', 'roleplace' ), $row->assigned_user_id ) ); ?></small><?php endif; ?></td><td><form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"><input type="hidden" name="action" value="roleplace_moderate_report"><input type="hidden" name="report_uuid" value="<?php echo esc_attr( $row->report_uuid ); ?>"><input type="hidden" name="expected_version" value="<?php echo esc_attr( (string) $row->version ); ?>"><input type="hidden" name="command_uuid" value="<?php echo esc_attr( wp_generate_uuid4() ); ?>"><?php wp_nonce_field( 'roleplace_moderate_report' ); ?><label><?php esc_html_e( 'Public reason', 'roleplace' ); ?> <input name="public_reason" maxlength="500" required></label> <label><?php esc_html_e( 'Private note', 'roleplace' ); ?> <input name="private_note" maxlength="2000"></label> <label><?php esc_html_e( 'Resolution', 'roleplace' ); ?> <select name="resolution_action"><option value="none"><?php esc_html_e( 'No message change', 'roleplace' ); ?></option><option value="hide_message"><?php esc_html_e( 'Hide message', 'roleplace' ); ?></option></select></label> <button class="button" formnovalidate name="moderation_action" value="assign"><?php esc_html_e( 'Assign to me', 'roleplace' ); ?></button> <button class="button button-primary" name="moderation_action" value="resolve"><?php esc_html_e( 'Resolve', 'roleplace' ); ?></button> <button class="button" name="moderation_action" value="dismiss"><?php esc_html_e( 'Dismiss', 'roleplace' ); ?></button></form></td></tr><?php endforeach; ?></tbody></table></div><?php
+	}
+
+	public static function handle_moderation(): void {
+		if ( ! RolePlace_Authorization::can_moderate() || ! check_admin_referer( 'roleplace_moderate_report' ) ) wp_die( esc_html__( 'The report action was not authorized.', 'roleplace' ), '', array( 'response' => 403 ) );
+		$post = static fn( string $key ): string => isset( $_POST[ $key ] ) && is_string( $_POST[ $key ] ) ? sanitize_textarea_field( wp_unslash( $_POST[ $key ] ) ) : '';
+		$report_uuid = $post( 'report_uuid' );
+		$version = isset( $_POST['expected_version'] ) ? absint( $_POST['expected_version'] ) : 0;
+		$command_uuid = $post( 'command_uuid' );
+		$action = sanitize_key( $post( 'moderation_action' ) );
+		$result = 'assign' === $action ? self::assign( $report_uuid, $version, get_current_user_id(), $command_uuid ) : ( 'resolve' === $action ? self::resolve( $report_uuid, $version, sanitize_key( $post( 'resolution_action' ) ), $post( 'public_reason' ), $post( 'private_note' ), $command_uuid ) : ( 'dismiss' === $action ? self::dismiss( $report_uuid, $version, $post( 'public_reason' ), $post( 'private_note' ), $command_uuid ) : false ) );
+		$status = is_array( $result ) ? (string) ( $result['state'] ?? 'failed' ) : 'failed';
+		wp_safe_redirect( add_query_arg( 'roleplace_result', $status, admin_url( 'tools.php?page=roleplace-reports' ) ) );
+		exit;
 	}
 
 	private static function verify_token( string $token ): array|false {
