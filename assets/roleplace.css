@@ -32,7 +32,8 @@
 
 .roleplace-form label,
 .roleplace-form textarea,
-.roleplace-form input[type="text"] {
+.roleplace-form input[type="text"],
+.roleplace-form select {
 	display: block;
 	width: 100%;
 }
@@ -49,3 +50,19 @@
 .roleplace-feedback--error { color: #8a2424; }
 .roleplace-feedback--success { color: #176b36; }
 .roleplace--inert, .roleplace-editor-placeholder { border: 1px dashed currentColor; padding: 1rem; }
+
+.roleplace-character-requests {
+	border-block-start: 1px solid currentColor;
+	margin-block-start: 1.5rem;
+	padding-block-start: 1rem;
+}
+
+.roleplace-character-requests summary {
+	cursor: pointer;
+	font-weight: 700;
+}
+
+.roleplace :focus-visible {
+	outline: .2rem solid currentColor;
+	outline-offset: .2rem;
+}

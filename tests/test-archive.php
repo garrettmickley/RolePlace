@@ -45,6 +45,24 @@ class RolePlace_Archive_Test extends WP_UnitTestCase {
 		$this->assertSame( 'visible', $rows[0]->visibility );
 	}
 
+	public function test_archive_load_is_bounded_and_cursor_order_is_stable(): void {
+		global $wpdb;
+		$table = RolePlace_Installer::tables()['messages'];
+		$now = gmdate( 'Y-m-d H:i:s' );
+		for ( $sequence = 101; $sequence <= 249; ++$sequence ) {
+			$wpdb->insert( $table, array( 'message_uuid' => wp_generate_uuid4(), 'place_id' => $this->place_id, 'sequence' => $sequence, 'character_id' => 0, 'character_name' => 'Load Test', 'submission_uuid' => wp_generate_uuid4(), 'action' => 'Bounded archive row ' . $sequence, 'visibility' => 'visible', 'visibility_version' => 1, 'created_at' => $now, 'updated_at' => $now ) );
+		}
+		$first = RolePlace_Archive::search( '', 100 );
+		$this->assertCount( 100, $first );
+		$last = end( $first );
+		$cursor = strtotime( $last->created_at . ' UTC' ) . ':' . $last->id;
+		$second = RolePlace_Archive::search( '', 100, $cursor );
+		$this->assertCount( 50, $second );
+		$this->assertLessThan( (int) $last->id, (int) $second[0]->id );
+		$this->assertSame( array(), RolePlace_Archive::search( '*' ) );
+		$this->assertSame( array(), RolePlace_Archive::search( str_repeat( 'x', 101 ) ) );
+	}
+
 	private function message(): object {
 		global $wpdb;
 		return $wpdb->get_row( $wpdb->prepare( "SELECT * FROM `" . RolePlace_Installer::tables()['messages'] . "` WHERE message_uuid = %s", $this->message_uuid ) );
