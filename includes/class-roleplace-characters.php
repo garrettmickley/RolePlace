@@ -9,7 +9,7 @@ final class RolePlace_Characters {
 	}
 
 	public static function menu(): void {
-		add_management_page( __( 'RolePlace Characters', 'roleplace' ), __( 'RolePlace Characters', 'roleplace' ), 'roleplace_moderate', 'roleplace-characters', array( self::class, 'render_admin' ) );
+		add_submenu_page( 'roleplace', __( 'RolePlace Characters', 'roleplace' ), __( 'Characters', 'roleplace' ), 'roleplace_moderate', 'roleplace-characters', array( self::class, 'render_admin' ) );
 	}
 
 	public static function render_admin(): void {
@@ -27,7 +27,7 @@ final class RolePlace_Characters {
 		$common = array( $post( 'character_uuid' ), isset( $_POST['expected_version'] ) ? absint( $_POST['expected_version'] ) : 0 );
 		$result = 'rename' === $action ? self::rename( ...array_merge( $common, array( $post( 'new_name' ), $post( 'public_reason' ), $post( 'private_note' ), $post( 'command_uuid' ) ) ) ) : ( 'retire' === $action ? self::retire( ...array_merge( $common, array( $post( 'public_reason' ), $post( 'private_note' ), $post( 'command_uuid' ) ) ) ) : false );
 		$status = is_array( $result ) ? (string) ( $result['state'] ?? 'failed' ) : 'failed';
-		wp_safe_redirect( add_query_arg( 'roleplace_result', $status, admin_url( 'tools.php?page=roleplace-characters' ) ) );
+		wp_safe_redirect( add_query_arg( 'roleplace_result', $status, admin_url( 'admin.php?page=roleplace-characters' ) ) );
 		exit;
 	}
 	public static function rename( string $character_uuid, int $expected_version, string $name, string $public_reason, string $private_note, string $command_uuid, string $source = 'moderation' ): array|false {

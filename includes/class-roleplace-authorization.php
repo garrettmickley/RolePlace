@@ -26,7 +26,7 @@ final class RolePlace_Authorization {
 	}
 
 	public static function feature_enabled( string $feature ): bool {
-		$features = array( 'archive', 'reports', 'suspensions', 'character_requests', 'privacy' );
+		$features = array( 'archive', 'reports', 'suspensions', 'privacy' );
 		return in_array( $feature, $features, true ) && self::beta_enabled();
 	}
 }

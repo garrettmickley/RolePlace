@@ -21,7 +21,8 @@ final class RolePlace_Settings {
 	}
 
 	public static function menu(): void {
-		add_options_page( __( 'RolePlace', 'roleplace' ), __( 'RolePlace', 'roleplace' ), 'roleplace_manage_settings', 'roleplace', array( self::class, 'render' ) );
+		add_menu_page( __( 'Role.Place', 'roleplace' ), __( 'Role.Place', 'roleplace' ), 'roleplace_manage_settings', 'roleplace', array( self::class, 'render' ), 'dashicons-format-chat', 58 );
+		add_submenu_page( 'roleplace', __( 'Role.Place Settings', 'roleplace' ), __( 'Settings', 'roleplace' ), 'roleplace_manage_settings', 'roleplace', array( self::class, 'render' ) );
 	}
 
 	public static function settings(): void {
@@ -129,7 +130,7 @@ final class RolePlace_Settings {
 		$page_id = self::page_id();
 		$page    = $page_id ? get_post( $page_id ) : null;
 		if ( ! $page || 'publish' !== $page->post_status ) {
-			printf( '<div class="notice notice-warning"><p>%s</p></div>', esc_html__( 'RolePlace needs a published Place page. Configure it under Settings → RolePlace.', 'roleplace' ) );
+			printf( '<div class="notice notice-warning"><p>%s</p></div>', esc_html__( 'RolePlace needs a published Place page. Configure it under Role.Place → Settings.', 'roleplace' ) );
 			return;
 		}
 		$found = RolePlace_Plugin::find_required_blocks( $page->post_content );

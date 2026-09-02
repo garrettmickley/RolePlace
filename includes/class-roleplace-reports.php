@@ -14,7 +14,7 @@ final class RolePlace_Reports {
 	}
 
 	public static function menu(): void {
-		add_management_page( __( 'RolePlace Reports', 'roleplace' ), __( 'RolePlace Reports', 'roleplace' ), 'roleplace_moderate', 'roleplace-reports', array( self::class, 'render_admin' ) );
+		add_submenu_page( 'roleplace', __( 'RolePlace Reports', 'roleplace' ), __( 'Reports', 'roleplace' ), 'roleplace_moderate', 'roleplace-reports', array( self::class, 'render_admin' ) );
 	}
 
 	public static function assign( string $report_uuid, int $expected_version, int $assignee_user_id, string $command_uuid ): array|false {
@@ -155,7 +155,7 @@ final class RolePlace_Reports {
 		$action = sanitize_key( $post( 'moderation_action' ) );
 		$result = 'assign' === $action ? self::assign( $report_uuid, $version, get_current_user_id(), $command_uuid ) : ( 'resolve' === $action ? self::resolve( $report_uuid, $version, sanitize_key( $post( 'resolution_action' ) ), $post( 'public_reason' ), $post( 'private_note' ), $command_uuid ) : ( 'dismiss' === $action ? self::dismiss( $report_uuid, $version, $post( 'public_reason' ), $post( 'private_note' ), $command_uuid ) : false ) );
 		$status = is_array( $result ) ? (string) ( $result['state'] ?? 'failed' ) : 'failed';
-		wp_safe_redirect( add_query_arg( 'roleplace_result', $status, admin_url( 'tools.php?page=roleplace-reports' ) ) );
+		wp_safe_redirect( add_query_arg( 'roleplace_result', $status, admin_url( 'admin.php?page=roleplace-reports' ) ) );
 		exit;
 	}
 

@@ -51,15 +51,40 @@
 .roleplace-feedback--success { color: #176b36; }
 .roleplace--inert, .roleplace-editor-placeholder { border: 1px dashed currentColor; padding: 1rem; }
 
-.roleplace-character-requests {
-	border-block-start: 1px solid currentColor;
-	margin-block-start: 1.5rem;
-	padding-block-start: 1rem;
+.roleplace-report {
+	font-size: .8em;
+	margin-block-start: .5rem;
 }
 
-.roleplace-character-requests summary {
+.roleplace-report summary {
 	cursor: pointer;
-	font-weight: 700;
+	display: inline-block;
+	opacity: .7;
+	text-decoration: underline;
+	text-underline-offset: .15em;
+}
+
+.roleplace-report summary:hover,
+.roleplace-report summary:focus-visible {
+	opacity: 1;
+}
+
+.roleplace-report-form {
+	display: grid;
+	gap: .5rem;
+	margin-block-start: .75rem;
+	max-width: 32rem;
+}
+
+.roleplace-report-form label,
+.roleplace-report-form textarea,
+.roleplace-report-form select {
+	display: block;
+	width: 100%;
+}
+
+.roleplace-report-form button {
+	justify-self: start;
 }
 
 .roleplace :focus-visible {

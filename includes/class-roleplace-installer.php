@@ -645,14 +645,18 @@ final class RolePlace_Installer {
 	public static function grant_capabilities(): void {
 		foreach ( array( 'subscriber', 'contributor', 'author', 'editor', 'administrator' ) as $role_name ) {
 			$role = get_role( $role_name );
-			if ( $role && $role->has_cap( 'read' ) ) {
+			if ( $role && $role->has_cap( 'read' ) && ! $role->has_cap( 'roleplace_participate' ) ) {
 				$role->add_cap( 'roleplace_participate' );
 			}
 		}
 		$administrator = get_role( 'administrator' );
 		if ( $administrator ) {
-			$administrator->add_cap( 'roleplace_manage_settings' );
-			$administrator->add_cap( 'roleplace_moderate' );
+			if ( ! $administrator->has_cap( 'roleplace_manage_settings' ) ) {
+				$administrator->add_cap( 'roleplace_manage_settings' );
+			}
+			if ( ! $administrator->has_cap( 'roleplace_moderate' ) ) {
+				$administrator->add_cap( 'roleplace_moderate' );
+			}
 		}
 	}
 }

@@ -14,7 +14,7 @@ final class RolePlace_Suspensions {
 	}
 
 	public static function menu(): void {
-		add_management_page( __( 'RolePlace Suspensions', 'roleplace' ), __( 'RolePlace Suspensions', 'roleplace' ), 'roleplace_moderate', 'roleplace-suspensions', array( self::class, 'render' ) );
+		add_submenu_page( 'roleplace', __( 'RolePlace Suspensions', 'roleplace' ), __( 'Suspensions', 'roleplace' ), 'roleplace_moderate', 'roleplace-suspensions', array( self::class, 'render' ) );
 	}
 
 	public static function render(): void {
@@ -183,7 +183,7 @@ final class RolePlace_Suspensions {
 
 	private static function redirect_with_result( array|false $result ): void {
 		$status = is_array( $result ) && in_array( $result['state'] ?? '', array( 'completed', 'pending' ), true ) ? (string) $result['state'] : 'failed';
-		wp_safe_redirect( add_query_arg( 'roleplace_result', $status, admin_url( 'tools.php?page=roleplace-suspensions' ) ) );
+		wp_safe_redirect( add_query_arg( 'roleplace_result', $status, admin_url( 'admin.php?page=roleplace-suspensions' ) ) );
 		exit;
 	}
 }

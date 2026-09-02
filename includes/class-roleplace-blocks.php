@@ -79,15 +79,18 @@ final class RolePlace_Blocks {
 								<?php endif; ?>
 							</div>
 							<?php if ( ! empty( $message->message_uuid ) && is_object( $result->character ) ) : $tables = RolePlace_Installer::tables(); global $wpdb; $place_row = $wpdb->get_row( "SELECT uuid FROM `{$tables['places']}` ORDER BY id ASC LIMIT 1" ); ?>
-								<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="roleplace-report-form">
-									<input type="hidden" name="action" value="roleplace_create_report">
-									<input type="hidden" name="message_uuid" value="<?php echo esc_attr( $message->message_uuid ); ?>">
-									<input type="hidden" name="token" value="<?php echo esc_attr( RolePlace_Reports::delivery_token( $message->message_uuid, (string) $place_row->uuid, (string) $result->character->uuid, get_current_user_id() ) ); ?>">
-									<input type="hidden" name="idempotency_uuid" value="<?php echo esc_attr( wp_generate_uuid4() ); ?>">
-									<label><?php esc_html_e( 'Report', 'roleplace' ); ?> <select name="category"><option value="inappropriate_content"><?php esc_html_e( 'Inappropriate content', 'roleplace' ); ?></option><option value="harassment"><?php esc_html_e( 'Harassment', 'roleplace' ); ?></option><option value="spam"><?php esc_html_e( 'Spam', 'roleplace' ); ?></option><option value="other"><?php esc_html_e( 'Other', 'roleplace' ); ?></option></select></label>
-									<textarea name="note" maxlength="1000" rows="2" aria-label="<?php esc_attr_e( 'Report note (optional)', 'roleplace' ); ?>"></textarea>
-									<?php wp_nonce_field( 'roleplace_create_report', '_roleplace_report_nonce' ); ?><button type="submit"><?php esc_html_e( 'Report', 'roleplace' ); ?></button>
-								</form>
+								<details class="roleplace-report">
+									<summary><?php esc_html_e( 'Report this message', 'roleplace' ); ?></summary>
+									<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="roleplace-report-form">
+										<input type="hidden" name="action" value="roleplace_create_report">
+										<input type="hidden" name="message_uuid" value="<?php echo esc_attr( $message->message_uuid ); ?>">
+										<input type="hidden" name="token" value="<?php echo esc_attr( RolePlace_Reports::delivery_token( $message->message_uuid, (string) $place_row->uuid, (string) $result->character->uuid, get_current_user_id() ) ); ?>">
+										<input type="hidden" name="idempotency_uuid" value="<?php echo esc_attr( wp_generate_uuid4() ); ?>">
+										<label><?php esc_html_e( 'Reason', 'roleplace' ); ?> <select name="category"><option value="inappropriate_content"><?php esc_html_e( 'Inappropriate content', 'roleplace' ); ?></option><option value="harassment"><?php esc_html_e( 'Harassment', 'roleplace' ); ?></option><option value="spam"><?php esc_html_e( 'Spam', 'roleplace' ); ?></option><option value="other"><?php esc_html_e( 'Other', 'roleplace' ); ?></option></select></label>
+										<label><?php esc_html_e( 'Details (optional)', 'roleplace' ); ?><textarea name="note" maxlength="1000" rows="2"></textarea></label>
+										<?php wp_nonce_field( 'roleplace_create_report', '_roleplace_report_nonce' ); ?><button type="submit"><?php esc_html_e( 'Report', 'roleplace' ); ?></button>
+									</form>
+								</details>
 							<?php endif; ?>
 						</li>
 					<?php endforeach; ?>
@@ -159,7 +162,6 @@ final class RolePlace_Blocks {
 					</p>
 					<button type="submit"><?php esc_html_e( 'Continue', 'roleplace' ); ?></button>
 				</form>
-				<?php echo self::character_request_forms( $result->character ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 			<?php endif; ?>
 		</section>
 		<?php
@@ -172,23 +174,4 @@ final class RolePlace_Blocks {
 			: '';
 	}
 
-	private static function character_request_forms( object $character ): string {
-		global $wpdb;
-		$table = RolePlace_Installer::tables()['character_requests'];
-		$open = $wpdb->get_results( $wpdb->prepare( "SELECT request_uuid, request_type, requested_name, version FROM `$table` WHERE character_id = %d AND status = 'open' ORDER BY created_at ASC, id ASC", $character->id ) );
-		ob_start();
-		?>
-		<details class="roleplace-character-requests"><summary><?php esc_html_e( 'Character changes', 'roleplace' ); ?></summary>
-			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="roleplace-form">
-				<input type="hidden" name="action" value="roleplace_character_request"><input type="hidden" name="request_uuid" value="<?php echo esc_attr( wp_generate_uuid4() ); ?>"><input type="hidden" name="command_uuid" value="<?php echo esc_attr( wp_generate_uuid4() ); ?>"><?php wp_nonce_field( 'roleplace_character_request' ); ?>
-				<p><label><?php esc_html_e( 'Request type', 'roleplace' ); ?> <select name="request_type"><option value="rename"><?php esc_html_e( 'Rename', 'roleplace' ); ?></option><option value="retire"><?php esc_html_e( 'Retire', 'roleplace' ); ?></option></select></label></p>
-				<p><label><?php esc_html_e( 'Requested name (for rename)', 'roleplace' ); ?> <input name="requested_name" maxlength="80"></label></p>
-				<p><label><?php esc_html_e( 'Note to the Host', 'roleplace' ); ?><br><textarea name="participant_note" maxlength="1000" rows="2"></textarea></label></p>
-				<button type="submit"><?php esc_html_e( 'Submit request', 'roleplace' ); ?></button>
-			</form>
-			<?php foreach ( (array) $open as $request ) : ?><form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"><input type="hidden" name="action" value="roleplace_character_request_cancel"><input type="hidden" name="request_uuid" value="<?php echo esc_attr( $request->request_uuid ); ?>"><input type="hidden" name="expected_version" value="<?php echo esc_attr( (string) $request->version ); ?>"><input type="hidden" name="command_uuid" value="<?php echo esc_attr( wp_generate_uuid4() ); ?>"><?php wp_nonce_field( 'roleplace_character_request_cancel' ); ?><button type="submit"><?php echo esc_html( sprintf( __( 'Cancel %s request', 'roleplace' ), $request->request_type ) ); ?></button></form><?php endforeach; ?>
-		</details>
-		<?php
-		return (string) ob_get_clean();
-	}
 }
