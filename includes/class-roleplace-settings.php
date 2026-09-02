@@ -7,6 +7,7 @@ final class RolePlace_Settings {
 	public const PLACE_LABEL_OPTION = 'roleplace_place_label';
 	public const PARTICIPANT_LABEL_OPTION = 'roleplace_participant_label';
 	public const HOST_LABEL_OPTION = 'roleplace_host_label';
+	public const AGE_POLICY_ACKNOWLEDGEMENT_OPTION = 'roleplace_age_policy_acknowledgement_required';
 
 	public static function register(): void {
 		add_action( 'admin_menu', array( self::class, 'menu' ) );
@@ -18,6 +19,10 @@ final class RolePlace_Settings {
 
 	public static function page_id(): int {
 		return absint( get_option( self::PAGE_OPTION, 0 ) );
+	}
+
+	public static function requires_age_policy_acknowledgement(): bool {
+		return 1 === (int) get_option( self::AGE_POLICY_ACKNOWLEDGEMENT_OPTION, 0 );
 	}
 
 	public static function menu(): void {
@@ -32,6 +37,15 @@ final class RolePlace_Settings {
 			array(
 				'type'              => 'integer',
 				'sanitize_callback' => array( self::class, 'sanitize_page' ),
+				'default'           => 0,
+			)
+		);
+		register_setting(
+			'roleplace',
+			self::AGE_POLICY_ACKNOWLEDGEMENT_OPTION,
+			array(
+				'type'              => 'boolean',
+				'sanitize_callback' => static fn( mixed $value ): int => empty( $value ) ? 0 : 1,
 				'default'           => 0,
 			)
 		);
@@ -111,6 +125,16 @@ final class RolePlace_Settings {
 						<td><input class="regular-text" id="<?php echo esc_attr( $option ); ?>" name="<?php echo esc_attr( $option ); ?>" value="<?php echo esc_attr( (string) get_option( $option, 'roleplace_place_label' === $option ? 'Place' : ( 'roleplace_participant_label' === $option ? 'Character' : 'Host' ) ) ); ?>" type="text"></td>
 					</tr>
 				<?php endforeach; ?>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Registration acknowledgement', 'roleplace' ); ?></th>
+					<td>
+						<label for="<?php echo esc_attr( self::AGE_POLICY_ACKNOWLEDGEMENT_OPTION ); ?>">
+							<input id="<?php echo esc_attr( self::AGE_POLICY_ACKNOWLEDGEMENT_OPTION ); ?>" name="<?php echo esc_attr( self::AGE_POLICY_ACKNOWLEDGEMENT_OPTION ); ?>" value="1" type="checkbox" <?php checked( self::requires_age_policy_acknowledgement() ); ?>>
+							<?php esc_html_e( 'Require an 18+ and site-policy acknowledgement on the native WordPress registration form', 'roleplace' ); ?>
+						</label>
+						<p class="description"><?php esc_html_e( 'Off by default. When enabled, registration is rejected unless the checkbox is selected. The acknowledgement links to the WordPress Privacy Policy when one is configured.', 'roleplace' ); ?></p>
+					</td>
+				</tr>
 				</tbody></table>
 				<?php submit_button(); ?>
 			</form>

@@ -8,6 +8,7 @@ final class RolePlace_Plugin {
 	public static function boot(): void {
 		self::$coordinator = new RolePlace_Coordinator();
 		RolePlace_Settings::register();
+		RolePlace_Registration::register();
 		add_action( 'admin_init', array( 'RolePlace_Installer', 'grant_capabilities' ), 0 );
 		add_action( 'admin_init', array( 'RolePlace_Installer', 'maybe_upgrade' ), 1 );
 		RolePlace_Blocks::register_hooks( self::$coordinator );

@@ -37,6 +37,7 @@ require_once ROLEPLACE_DIR . 'includes/class-roleplace-characters.php';
 require_once ROLEPLACE_DIR . 'includes/class-roleplace-character-requests.php';
 require_once ROLEPLACE_DIR . 'includes/class-roleplace-privacy.php';
 require_once ROLEPLACE_DIR . 'includes/class-roleplace-settings.php';
+require_once ROLEPLACE_DIR . 'includes/class-roleplace-registration.php';
 require_once ROLEPLACE_DIR . 'includes/class-roleplace-coordinator.php';
 require_once ROLEPLACE_DIR . 'includes/class-roleplace-blocks.php';
 require_once ROLEPLACE_DIR . 'includes/class-roleplace-plugin.php';
