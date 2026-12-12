@@ -2,8 +2,6 @@
 
 ## Source checks
 
-Run `php tools/checks/character-requests.php` independently with PHP CLI and PDO SQLite. It uses fictional accounts, simulated WordPress functions and a database in memory. It submits the generated forms to the registered handlers and checks authorization, duplicate submissions, the hourly limit, assignment, decisions, history, retirement and rollback. It cannot verify browser behavior or InnoDB locks.
-
 From the repository root, run the full set of source checks used by GitHub Actions.
 
 ```sh
@@ -26,6 +24,10 @@ Run `php tools/checks/reactivation.php` to check the installer and migration cla
 
 For fresh installs, outdated schemas and failed or running migrations, the script simulates another process holding the migration lock. It checks that both entry points attempt migration and leave the stored state intact while the lock is held. It does not execute a database upgrade.
 
+### Character request regression check
+
+Run `php tools/checks/character-requests.php` independently with PHP CLI and PDO SQLite. It uses fictional accounts, simulated WordPress functions and a database in memory. It submits the generated forms to the registered handlers and checks authorization, duplicate submissions, the hourly limit, assignment, decisions, history, retirement and rollback. It cannot verify browser behavior or InnoDB locks.
+
 ## WordPress integration suite
 
 Run this separately only when you intend to start a WordPress test environment. The suite loads the plugin and runs its activation code. **The tests delete data. Use a dedicated disposable test database.** Never use a database that belongs to a development, staging or production site.
@@ -39,6 +41,18 @@ composer install
 WP_TESTS_DIR=/path/to/wordpress-tests-lib composer test
 ```
 
+The default library location is `/tmp/wordpress-tests-lib`. The bootstrap reads its `includes/functions.php` and `includes/bootstrap.php`. Keep standalone scripts outside this directory because the PHPUnit configuration discovers PHP files under `tests/`.
+
+## Milestone 1 acceptance
+
+All items below are deferred until the maintainer approves one combined session. Record the commit, environment, date and outcome for each item. Run the integration suite on disposable data before setting up the fictional accounts for manual checks. Reuse those accounts and leave privacy erasure until the end.
+
+- [ ] **#1 Reactivation.** Verify first activation, deactivate and reactivate twice, then check recovery from a stale maintenance status via the dashboard. Confirm disabled writes and failed or locked migrations stay protected.
+- [ ] **#3 Character requests.** Follow the [player and moderator steps](#character-request-acceptance) below.
+- [ ] **#4 Message review.** Verify full messages in Reports and Archive.
+- [ ] **#5 Results and navigation.** Verify moderation feedback and the report confirmation link.
+- [ ] **#2 Privacy.** For privacy acceptance, run `tests/test-privacy.php` in that environment. Check rollback after a rejected update, contention between two connections, a fresh character after erasure and account deletion with writes disabled and then restored. Also verify the administrator sees a retryable error in WordPress and that retained free text remains available for review.
+
 ### Character request acceptance
 
 The WordPress tests in `test-character-requests.php` and `test-concurrency.php` cover ownership, unread position, competing decisions, retirement and stale forms. For manual acceptance on a disposable site, use two fictional players and two moderators in separate browser sessions.
@@ -48,7 +62,3 @@ The WordPress tests in `test-character-requests.php` and `test-concurrency.php` 
 3. Let both moderators open the queue. Assign the rename in one session and try to approve the stale copy in the other. Refresh and verify a different moderator can still decide it. Try a name in use, reject the request with a public reason and a private note, then approve an available name on a new request. Check the name history and earlier message bylines.
 4. Leave a rename pending alongside a retirement and approve retirement. Check the two outcomes, the new character form and the three audit events. Confirm that the private note never appears in player markup. Create a replacement character and submit an old form. It must leave the replacement unchanged.
 5. Use a fresh account or wait for the hourly limit to reset. Repeat retirement through **Characters** with both request types pending. Check both cancellations and the five-outcome limit. On the disposable database, verify rollback, lost connections and two simultaneous decisions. Run these checks on both MySQL and MariaDB before accepting transaction behavior.
-
-The default library location is `/tmp/wordpress-tests-lib`. The bootstrap reads its `includes/functions.php` and `includes/bootstrap.php`. Keep standalone scripts outside this directory because the PHPUnit configuration discovers PHP files under `tests/`.
-
-For privacy acceptance, run `tests/test-privacy.php` in that environment. Check rollback after a rejected update, contention between two connections, a fresh character after erasure and account deletion with writes disabled and then restored. Also verify the administrator sees a retryable error in WordPress and that retained free text remains available for review.

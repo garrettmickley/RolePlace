@@ -14,10 +14,16 @@ Search [open issues](https://github.com/garrettmickley/RolePlace/issues) for an 
 
 ## Making a change
 
-1. Start from the latest `main`. Fork the repository if you need your own place to push. Maintainer branches use `codex/` followed by a short description.
-2. Keep the change focused on one issue. Include regression coverage where possible. A standalone PHP check belongs in `tools/checks/` and must run without WordPress, a database server or network access. Use only fictional data in memory.
-3. Update the relevant guides and add user-facing changes to the Unreleased section of the [changelog](CHANGELOG.md). Preserve existing block names, plugin paths and stored data across upgrades.
-4. Stage the intended files, run `bash tools/check.sh`, and inspect `git diff --cached`. Make a focused commit and push the branch.
-5. Open a draft pull request against `main`. Link the issue, describe the behavior change and record what you checked and what still needs verification. For interface changes, include the steps a reviewer can use with fictional data.
+During the private testing phase, the maintainer works directly on the latest `main` for routine fixes. Keep each change small enough to review or revert on its own. Use a short-lived branch and a pull request for high-risk changes such as migrations or erasure, experiments that may be discarded and contributions from other people. Maintainer branches start with `codex/`. External contributors can use a fork.
 
-Maintainers review changes before merging. Version tags and release archives are reserved for verified distribution builds.
+1. Start with one GitHub issue. Preserve existing block names, plugin paths and stored data across upgrades.
+2. Add regression coverage. Standalone PHP checks in `tools/checks/` use fictional data in memory and run without WordPress, a database server or network access.
+3. Update the relevant guides and the Unreleased section of the [changelog](CHANGELOG.md). Add any remaining runtime checks to the [milestone checklist](tests/README.md#milestone-1-acceptance).
+4. Stage the intended files, inspect `git diff --cached` and run `bash tools/check.sh`. Commit with a reference to the issue and push. Verify all five GitHub Actions jobs for that commit. Fix any failing checks before moving on.
+5. When using a pull request, link the issue, explain what changed and list any checks still pending. Merge after review and passing checks, then update local `main` before starting the next issue. Use the maintainer's GitHub no-reply address for local commits and verify the author email before publishing merges.
+
+## Testing and releases
+
+Group WordPress, browser and database checks into a single planned session at each milestone. Wait for the maintainer to approve the session. Use a disposable environment with fictional accounts and record the commit, results and remaining gaps. If a check fails, repeat the affected checks after the fix.
+
+A push to `main` updates the development source. Run the full regression, installation and upgrade checks before distributing a build. Reserve version tags and release archives for verified builds.
