@@ -1,32 +1,58 @@
-# RolePlace Alpha
+# Role.Place
 
-RolePlace is an open-source WordPress plugin for small, self-hosted, place-based freeform roleplaying communities. The alpha proves its batch-based, semi-synchronous conversation lifecycle.
+Role.Place is a free, open-source WordPress plugin for small communities that enjoy freeform roleplaying. You build a setting on a page you host. Players enter as characters and write what they do and say. The story grows out of those exchanges.
 
-## Requirements
+Imagine a tavern where someone has nailed a map to the wall. You put the map on the page, along with a description of the room and the house rules. A player walks in and writes something that changes how everyone sees the map.
 
-- WordPress 6.8 or newer
-- PHP 8.1 or newer
-- MySQL or MariaDB with InnoDB and transactions
+> **Mara** *turns the map upside down and holds it to the light.* “That’s our cellar.”
 
-## First run
+**Development status.** The source identifies itself as `0.2.0-beta.1`. Use a test site with fictional data while [beta reliability work](ROADMAP.md) is underway. The project has no packaged release yet. The automated checks on GitHub run without WordPress or a database.
 
-1. Activate **RolePlace Alpha**.
-2. Create and publish a WordPress page.
-3. Add **RolePlace Conversation** and **RolePlace Interaction** directly to that page. They may be nested inside Core layout blocks.
-4. Assign the page under **Settings → RolePlace**.
-5. Exclude the page from full-page caches, reverse proxies, CDNs, and third-party prefetch/prerender tools.
-6. Visit it while logged in, create a Character, and open another account in a separate browser session.
+## How play works
 
-RolePlace sends private/no-store headers and excludes the Place path from WordPress Core speculative loading. Systems that intercept a request before PHP runs still require an explicit operator exclusion.
+Log in with a WordPress account, choose an available character name of up to 80 characters, and select **Enter the Place**. Each account can have one active character.
 
-## Place composition
+On your first visit, you see up to 20 visible messages from the past hour. If the room is quiet, you can still start a scene. Enter **Action**, **Dialogue**, or both, then select **Continue**. Each field accepts up to 1,000 characters by default. Leave at least two seconds between posts.
 
-A Place is a WordPress page. Owners compose it with Core Gutenberg blocks, their theme, and RolePlace's interactive blocks.
+To listen, leave both fields empty and select **Continue**. Each visit or submission replaces the current conversation with the visible messages since your character last looked, including anything someone wrote while you were typing. The page doesn't update automatically. After more than two hours away, you get the same recent glimpse as a newcomer.
 
-RolePlace provides behavior and state that WordPress does not already provide, such as conversation and Character interaction. Static notices, descriptions, scenery, instructions, images, and layout remain ordinary WordPress page content. A dedicated Notice Board is not part of RolePlace Core; an optional dynamic postings system may be reconsidered later only if it requires RolePlace-specific behavior.
+Players have no scrollback archive. If a message needs attention, open **Report this message** while it's on screen, choose a reason, and optionally add details for the moderator.
 
-See [DESIGN.md](DESIGN.md) for the current authoritative product boundaries and design principles.
+## Set up a Place
 
-## Alpha limits
+You need WordPress 6.8 or later, PHP 8.1 or later, and MySQL or MariaDB with InnoDB, transactions, and full-text indexing. This beta supports one Place per WordPress site.
 
-Conversation is intentionally not public history. First and stale arrivals receive a small experimental “walk-in” batch. Character renaming/deletion, moderation, retention, polling, WebSockets, and federation are deferred.
+1. Copy `roleplace-alpha.php`, `includes/`, and `assets/` from this repository into a single folder under `wp-content/plugins/`. Keep the folder structure intact. Composer is only needed for development.
+2. Activate **RolePlace Beta** under **Plugins**. The plugin creates its own database tables. Back up the database before upgrading an existing installation.
+3. Create a page in the WordPress block editor. Add the scenery, rules, images, and links with ordinary WordPress blocks.
+4. Insert **RolePlace Conversation** where the writing should appear and **RolePlace Interaction** where players should enter and respond. Save both blocks in the page content itself. You can nest them inside a Group or Columns block. Publish the page.
+5. Exclude that page's URL from full-page caching at the site, reverse proxy, and CDN. Disable third-party prefetching and prerendering for it. A page load can advance a character's conversation, and a cached response could show one player's messages to another.
+6. In **Role.Place → Settings**, select the published **Place page** and save. Visit the page itself while logged in. To try a conversation, use a second account in a separate browser session.
+
+The site's theme controls the setting. Visitors who are logged out can still see ordinary public page content. The plugin requires a login and permission to participate before it shows conversation.
+
+### Accounts and registration
+
+Use WordPress to manage accounts. The standard Subscriber, Contributor, Author, Editor, and Administrator roles receive participation access by default. Administrators also receive settings and moderation access.
+
+Under **Role.Place → Settings**, you can require new users to acknowledge that they are at least 18 and agree to site policies. This option is off by default. It applies only to the native WordPress registration form and links to the site's Privacy Policy when configured. Participants declare their own age.
+
+### Moderation and privacy
+
+In the **Role.Place** menu, use **Reports** to assign, resolve, or dismiss reports. Use **Archive** to search messages and hide or restore them. **Characters** lets moderators rename or retire a character. **Suspensions** lets them suspend a WordPress user from play, set an optional end time in UTC, or lift a suspension.
+
+**Messages stay in the site database after they leave the screen.** Moderators have a private archive. Hiding a message affects future delivery. Deactivating the plugin preserves its data.
+
+Role.Place integrates with the WordPress personal data export and erasure tools. Erasure is designed to remove account links and participant notes while retaining conversation text and moderation records. A message or moderator note can still contain identifying details. Explain retention to players and review retained material when handling an erasure request.
+
+### Known beta limitations
+
+Reactivation can leave the Place in maintenance. Repeat erasure requests can miss new activity, and some database failures may go unreported. Verify the result of any erasure before treating it as complete.
+
+Player requests for character changes are still being connected to the interface. For now, contact a moderator. Report and archive views can truncate long messages, moderation feedback is incomplete, and a report confirmation may link to the site homepage.
+
+## Development
+
+Read the [design principles](DESIGN.md), [roadmap](ROADMAP.md), and [change history](CHANGELOG.md) for context. The [contributing guide](CONTRIBUTING.md) and [testing guide](tests/README.md) cover the development workflow. Follow the [security policy](SECURITY.md) to report a vulnerability privately.
+
+Role.Place is licensed under the [GNU General Public License](LICENSE), version 2 or any later version.

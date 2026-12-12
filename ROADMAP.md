@@ -1,0 +1,27 @@
+# Role.Place roadmap
+
+The goal for the first packaged beta is to let a host set up one Place and invite a small group to play. The work below is in priority order. The [changelog](CHANGELOG.md) covers what is already in the source.
+
+## Milestone 1 — Beta reliability
+
+1. **Recover from reactivation.** A site with a completed upgrade should return to service after reactivation. Recover sites already stuck in maintenance while preserving safeguards for failed upgrades and disabled writes.
+2. **Make repeated erasure reliable.** Process new activity when a player returns after an erasure. Clear requested character names, check database operations, and report failures accurately. Keep the policy of retaining conversation text explicit.
+3. **Connect character requests.** Let players request a rename or retirement, check their own requests, and cancel pending requests. Give moderators a queue under Role.Place to assign, approve or reject requests. Keep moderator notes private.
+4. **Show complete messages to moderators.** Let moderators expand long actions and dialogue in both Reports and Archive so they can review the full context before acting.
+5. **Explain the outcome of each action.** Show moderators when a change succeeded, failed or conflicted with another decision. Give players a link back to the configured Place after reporting a message.
+
+## Milestone 2 — Beta usability
+
+Guide new players through character creation and explain what to do when the Place is quiet. Make it clear that pressing **Continue** with both fields empty checks for new conversation. Review the page on small screens and make every control usable by keyboard.
+
+Review moderator navigation, search and request management. Apply the host's chosen terminology consistently. Expand the hosting guide with cache exclusions and privacy limitations, then prepare a manual checklist for a multiplayer session with separate accounts.
+
+## Milestone 3 — First distributed beta
+
+The target is `0.2.0-beta.2`. Before packaging it, complete the first two milestones and verify the plugin in WordPress, including installation, upgrade, reactivation, multiplayer conversation, moderation and privacy workflows. Record those results separately from the automated source checks.
+
+Build a reproducible installation ZIP that excludes development files, tests and local material. Verify the ZIP on a fresh installation and an upgrade, then publish it as a GitHub prerelease with release notes and upgrade instructions. Use the verified build to prepare The Castle demonstration and public website.
+
+## Ideas saved for later
+
+Future experiments could include multiple Places on one site, a way to see which characters are present, more character controls, and optional automatic conversation updates. Other possibilities include participant-authored notice boards, configurable conversation retention and federation between independently hosted communities. These ideas are outside the first beta's scope.

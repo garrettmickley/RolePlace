@@ -1,65 +1,37 @@
-# RolePlace Design
+# Role.Place design
 
-This document is the concise, authoritative statement of RolePlace's current product direction. `roleplace-full-conversation.md` preserves the exploratory discussion that led here, but proposals in that transcript are not requirements. When the two documents conflict, this document governs.
+Role.Place gives a small community somewhere to meet in character. This document guides product decisions. The [README](README.md) describes the current implementation, and the [roadmap](ROADMAP.md) tracks work still to come.
 
-## Product idea
+## Let the players make the story
 
-RolePlace is an open-source WordPress plugin for small, self-hosted, place-based freeform roleplaying communities.
+A host sets the scene. Each player decides what their character does or says and leaves room for someone else to respond. Action and Dialogue can stand alone or appear together. A player can also watch quietly without posting a message.
 
-It should feel like entering a place with other people, not opening a public chat archive or adopting a game-management platform. Participants create the story. RolePlace supplies the communication mechanics without attempting to direct, score, or permanently summarize their play.
+A group can bring its own rules, choose a game master, or improvise the whole evening. Role.Place leaves character stats, scoring, plot direction, and decisions about what becomes part of the world's history to the group.
 
-## A Place is a WordPress page
+## Give the host control of the page
 
-The Owner constructs a Place in the WordPress block editor. Its visible structure is not prescribed by RolePlace.
+A Place is a published WordPress page. The host can put a map above the conversation, a menu beside it, or a warning between the conversation and the writing form. The theme and ordinary blocks determine how the setting looks.
 
-Core Gutenberg blocks and the active theme provide:
+Use this rule when evaluating a proposed feature.
 
-- titles, descriptions, and welcome text;
-- scenery, signs, menus, maps, images, and atmospheric material;
-- notices and notice-board-like content;
-- columns, groups, backgrounds, spacing, and other layout or presentation;
-- ordinary links, buttons, and navigation.
+> If the host can author it as ordinary page content, WordPress owns it. If it depends on users, characters, conversation, permissions, presence, or live state, it may belong in Role.Place.
 
-These elements may appear beside, above, below, or between RolePlace blocks in any arrangement the Owner chooses.
+The two interactive blocks follow that rule. **RolePlace Conversation** displays the messages available to this character on this visit. **RolePlace Interaction** handles character entry and lets the player write or listen. A host can arrange the blocks independently. Both draw on the same visit, so rendering the page twice in one request must never advance the conversation twice.
 
-RolePlace provides blocks only where RolePlace-specific behavior or state is required. The alpha therefore provides:
+A tavern's notice board is a useful example. A host can publish jobs, rumors, or house rules with ordinary blocks. A dedicated Notice Board is outside the core product and is not a requirement for 1.0. A future feature for player submissions would need a specific reason to involve Role.Place, such as character attribution, host approval, or visibility tied to events in the Place.
 
-- **RolePlace Conversation**, which displays the Character's current conversation batch; and
-- **RolePlace Interaction**, which handles Character entry and Action/Dialogue submission.
+## Let arrival matter
 
-Future RolePlace blocks must satisfy the same boundary. Presence, Character controls, or other stateful interaction may belong in the plugin. Static page content does not.
+A newcomer should hear enough to join the scene. If the most recent conversation happened yesterday, the room should feel quiet today. The host's setting still gives players something to respond to, and the writing form stays available.
 
-## Notice Board decision
+The beta delivers conversation in batches. Each character has a separate record of how far the conversation has advanced for them. A first arrival or a return after a long absence gets a limited sample of recent visible messages. During an active visit, each successful look shows what has happened since the last one. A character who posts should see contributions that arrived while the player was typing, alongside their own.
 
-A dedicated Notice Board is not a RolePlace Core feature or a deferred 1.0 requirement.
+Only an intentional visit to the assigned page should advance play. Editor previews, background requests, and speculative loads must leave the character's place in the conversation alone. A failed submission should preserve the player's draft and unread messages. A retry of the same submission should produce at most one message.
 
-Owner-authored persistent notices are normal WordPress content. The Owner can create a Quest Board, jobs terminal, events panel, posted rules, or any equivalent presentation with standard blocks and place it anywhere on the page. RolePlace should not duplicate this with a notices table, publishing screen, shortcode, or custom block.
+## Keep the archive separate from play
 
-A dynamic postings system may be considered as a distinct future feature if a demonstrated need requires behavior such as:
+Players experience a passing conversation. Hosts still need enough information to handle reports, review moderation decisions, and respond to privacy requests. The private archive and moderation records serve those purposes. They should never supply old material just to make a quiet room look busy.
 
-- participant submissions and Owner approval;
-- Character or author attribution;
-- automatic expiration or scheduling;
-- conditional visibility based on RolePlace state;
-- interaction, moderation, or gameplay consequences; or
-- a stateful feed shared across multiple views.
+A player should be able to report a message they received. Moderators need its full context, and players should receive public reasons for decisions that affect them. Private moderator notes belong in the moderation tools. A hidden message should stay out of future conversation batches, and restoring it should not rewind anyone's reading position.
 
-Until such a need exists, WordPress owns the content.
-
-## Conversation model
-
-Conversation is ephemeral from the participant's perspective and is not a public history. RolePlace delivers bounded batches according to each Character's arrival and read horizon. It must not expose older conversation merely to make an empty Place appear active.
-
-An empty Place remains usable. Its atmosphere comes from the Owner's WordPress page composition and restrained state-neutral interface copy, while the Interaction block continues to accept Action and Dialogue.
-
-## Core boundary
-
-Use this rule when evaluating features:
-
-> If the Owner can author it as ordinary page content, WordPress owns it. If it depends on RolePlace users, Characters, conversation, permissions, presence, or live state, RolePlace may own it.
-
-RolePlace is a kit of interactive primitives within WordPress, not a page builder and not a fixed Place template.
-
-## Alpha scope
-
-The alpha exists to validate the unusual conversation lifecycle with multiple authenticated Characters using the Conversation and Interaction blocks together. Work that does not help validate that lifecycle should not delay the experiment.
+Hosts need to know what the site stores and what survives an erasure request. Removing an account association cannot remove personal details someone wrote into a story. Keep those limits visible in the documentation and account tools as the beta evolves.
