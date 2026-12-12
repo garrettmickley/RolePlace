@@ -47,7 +47,7 @@ class RolePlace_Privacy_Test extends WP_UnitTestCase {
 		$sequence = 1 + (int) $wpdb->get_var( $wpdb->prepare( "SELECT COALESCE(MAX(sequence), 0) FROM `{$t['messages']}` WHERE place_id = %d", $place_id ) );
 		$message_uuid = wp_generate_uuid4();
 		$wpdb->insert( $t['messages'], array( 'message_uuid' => $message_uuid, 'place_id' => $place_id, 'sequence' => $sequence, 'character_id' => $character_id, 'character_name' => 'Personal Name', 'submission_uuid' => wp_generate_uuid4(), 'action' => 'Conversation remains', 'visibility' => 'visible', 'visibility_version' => 1, 'created_at' => $now, 'updated_at' => $now ) );
-		$wpdb->insert( $t['character_requests'], array( 'request_uuid' => wp_generate_uuid4(), 'creation_idempotency_uuid' => wp_generate_uuid4(), 'place_id' => $place_id, 'character_id' => $character_id, 'requesting_user_id' => $user_id, 'request_type' => 'retire', 'participant_note' => 'Remove this personal note', 'status' => 'open', 'open_guard' => 1, 'version' => 1, 'private_note' => 'Host prose for review', 'created_at' => $now, 'updated_at' => $now ) );
+		$wpdb->insert( $t['character_requests'], array( 'request_uuid' => wp_generate_uuid4(), 'creation_idempotency_uuid' => wp_generate_uuid4(), 'place_id' => $place_id, 'character_id' => $character_id, 'requesting_user_id' => $user_id, 'request_type' => 'rename', 'requested_name' => 'Erase Me', 'requested_name_key' => 'erase me', 'participant_note' => 'Remove this personal note', 'status' => 'open', 'open_guard' => 1, 'version' => 1, 'private_note' => 'Host prose for review', 'created_at' => $now, 'updated_at' => $now ) );
 		$result = RolePlace_Privacy::erase( 'erase@example.test', 1 );
 		$this->assertTrue( $result['items_removed'] );
 		$this->assertTrue( $result['items_retained'] );
@@ -61,24 +61,98 @@ class RolePlace_Privacy_Test extends WP_UnitTestCase {
 		$request = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM `{$t['character_requests']}` WHERE character_id = %d", $character_id ) );
 		$this->assertNull( $request->requesting_user_id );
 		$this->assertNull( $request->participant_note );
+		$this->assertNull( $request->requested_name );
+		$this->assertNull( $request->requested_name_key );
 		$this->assertSame( 'cancelled', $request->status );
 		$this->assertSame( 'Host prose for review', $request->private_note );
 		$this->assertNotEmpty( $wpdb->get_var( "SELECT event_uuid FROM `{$t['audit_events']}` WHERE event_type = 'privacy.moderator_note_review_required' ORDER BY id DESC LIMIT 1" ) );
-		$this->assertTrue( RolePlace_Privacy::erase( 'erase@example.test', 1 )['items_removed'] );
+		$event_count = $wpdb->get_var( "SELECT COUNT(*) FROM `{$t['audit_events']}`" );
+		$this->assertFalse( RolePlace_Privacy::erase( 'erase@example.test', 1 )['items_removed'] );
+		$this->assertSame( $event_count, $wpdb->get_var( "SELECT COUNT(*) FROM `{$t['audit_events']}`" ) );
 	}
 
-	public function test_wordpress_delete_user_hook_anonymizes_instead_of_deleting_character(): void {
+	private function participate( int $user_id ): int {
 		global $wpdb;
-		$t = RolePlace_Installer::tables();
-		$user_id = self::factory()->user->create( array( 'user_email' => 'delete-hook@example.test' ) );
-		$now = gmdate( 'Y-m-d H:i:s' );
 		$uuid = wp_generate_uuid4();
-		$wpdb->insert( $t['characters'], array( 'uuid' => $uuid, 'user_id' => $user_id, 'active_user_id' => $user_id, 'name' => 'Delete Hook', 'name_key' => 'delete hook', 'status' => 'active', 'version' => 1, 'created_at' => $now, 'updated_at' => $now ) );
-		RolePlace_Plugin::delete_user( $user_id );
-		$row = $wpdb->get_row( $wpdb->prepare( "SELECT user_id, status, anonymized_at FROM `{$t['characters']}` WHERE uuid = %s", $uuid ) );
-		$this->assertNotNull( $row );
-		$this->assertNotSame( (string) $user_id, (string) $row->user_id );
-		$this->assertSame( 'retired', $row->status );
-		$this->assertNotNull( $row->anonymized_at );
+		$now  = gmdate( 'Y-m-d H:i:s' );
+		$this->assertSame( 1, $wpdb->insert( RolePlace_Installer::tables()['characters'], array(
+			'uuid' => $uuid, 'user_id' => $user_id, 'active_user_id' => $user_id,
+			'name' => $uuid, 'name_key' => $uuid, 'status' => 'active', 'version' => 1,
+			'created_at' => $now, 'updated_at' => $now,
+		) ) );
+		return (int) $wpdb->insert_id;
+	}
+
+	public function test_repeated_erasure_and_account_deletion_process_new_participation(): void {
+		global $wpdb;
+		$table = RolePlace_Installer::tables()['characters'];
+		$email = 'returning@example.test';
+		$user  = self::factory()->user->create( array( 'user_email' => $email ) );
+		$this->assertFalse( RolePlace_Privacy::erase( $email )['items_removed'] );
+		$first = $this->participate( $user );
+		$this->assertTrue( RolePlace_Privacy::erase( $email )['items_removed'] );
+		$second = $this->participate( $user );
+		$this->assertTrue( RolePlace_Privacy::erase( $email )['items_removed'] );
+		$third = $this->participate( $user );
+		$this->assertTrue( wp_delete_user( $user ) );
+		$this->assertSame( 3, (int) $wpdb->get_var( "SELECT COUNT(*) FROM `$table`
+			WHERE id IN ($first,$second,$third) AND user_id <> $user AND active_user_id IS NULL
+			AND status = 'retired' AND anonymized_at IS NOT NULL AND version = 2" ) );
+	}
+
+	public function test_failed_update_rolls_back_character_and_command_and_allows_retry(): void {
+		global $wpdb;
+		$t     = RolePlace_Installer::tables();
+		$email = 'rollback@example.test';
+		$user  = self::factory()->user->create( array( 'user_email' => $email ) );
+		$id    = $this->participate( $user );
+		$fail  = static fn( $sql ) => str_starts_with( $sql, "UPDATE `{$t['messages']}`" ) ? '' : $sql;
+		add_filter( 'query', $fail );
+		try {
+			$this->assertWPError( RolePlace_Privacy::erase( $email ) );
+		} finally {
+			remove_filter( 'query', $fail );
+		}
+		$this->assertSame( $user, (int) $wpdb->get_var( "SELECT active_user_id FROM `{$t['characters']}` WHERE id = $id" ) );
+		$this->assertSame( 0, (int) $wpdb->get_var( "SELECT COUNT(*) FROM `{$t['commands']}` WHERE command_type = 'privacy.erase'" ) );
+		$this->assertTrue( RolePlace_Privacy::erase( $email )['items_removed'] );
+	}
+
+	public function test_competing_erasure_must_wait_for_first_transaction(): void {
+		global $wpdb;
+		$email = 'competition@example.test';
+		$user  = self::factory()->user->create( array( 'user_email' => $email ) );
+		$this->participate( $user );
+		$second = new wpdb( DB_USER, DB_PASSWORD, DB_NAME, DB_HOST );
+		$second->set_prefix( $wpdb->prefix );
+		$second->suppress_errors( true );
+		$this->assertNotFalse( $second->query( 'SET SESSION innodb_lock_wait_timeout = 1' ) );
+		$table = RolePlace_Installer::tables()['characters'];
+		$first = $wpdb;
+		$other_result = null;
+		$compete = static function ( $sql ) use ( $first, $second, $user, $table, &$other_result ) {
+			global $wpdb;
+			if ( $wpdb === $first && null === $other_result && str_starts_with( $sql, "UPDATE `$table`" ) ) {
+				// Run the same service on a second connection while the first holds the locks.
+				$wpdb = $second;
+				try {
+					$other_result = RolePlace_Privacy::erase_user( $user );
+				} finally {
+					$wpdb = $first;
+				}
+			}
+			return $sql;
+		};
+		add_filter( 'query', $compete );
+		try {
+			$this->assertTrue( RolePlace_Privacy::erase_user( $user )['items_removed'] );
+		} finally {
+			remove_filter( 'query', $compete );
+			$second->close();
+		}
+		$this->assertWPError( $other_result );
+		$this->assertFalse( RolePlace_Privacy::erase_user( $user )['items_removed'] );
+		$audit = RolePlace_Installer::tables()['audit_events'];
+		$this->assertSame( 1, (int) $wpdb->get_var( "SELECT COUNT(*) FROM `$audit` WHERE event_type = 'privacy.account_erased'" ) );
 	}
 }
