@@ -28,9 +28,6 @@ final class RolePlace_Installer {
 	}
 
 	public static function activate(): void {
-		update_option( self::STATUS_OPTION, 'upgrading', false );
-		delete_option( self::ERROR_OPTION );
-
 		try {
 			RolePlace_Migration::run();
 		} catch ( Throwable $error ) {

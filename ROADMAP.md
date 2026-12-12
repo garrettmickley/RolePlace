@@ -4,7 +4,7 @@ The goal for the first packaged beta is to let a host set up one Place and invit
 
 ## Milestone 1 — Beta reliability
 
-1. **Recover from reactivation.** A site with a completed upgrade should return to service after reactivation. Recover sites already stuck in maintenance while preserving safeguards for failed upgrades and disabled writes.
+1. **[Recover from reactivation](https://github.com/garrettmickley/RolePlace/issues/1).** Implemented with standalone regression coverage. Verify reactivation and automatic recovery on a WordPress site during runtime acceptance.
 2. **Make repeated erasure reliable.** Process new activity when a player returns after an erasure. Clear requested character names, check database operations, and report failures accurately. Keep the policy of retaining conversation text explicit.
 3. **Connect character requests.** Let players request a rename or retirement, check their own requests, and cancel pending requests. Give moderators a queue under Role.Place to assign, approve or reject requests. Keep moderator notes private.
 4. **Show complete messages to moderators.** Let moderators expand long actions and dialogue in both Reports and Archive so they can review the full context before acting.
