@@ -134,4 +134,107 @@ final class RolePlace_Request_Views {
 		<?php endif; ?>
 		<?php
 	}
+
+	public static function queue(): void {
+		if ( ! RolePlace_Authorization::can_moderate() ) {
+			wp_die( esc_html__( 'You are not allowed to manage character requests.', 'roleplace' ), '', array( 'response' => 403 ) );
+		}
+
+		global $wpdb;
+		$tables = RolePlace_Installer::tables();
+		$page = max( 1, absint( $_GET['paged'] ?? 1 ) );
+		$rows = self::rows( $wpdb->prepare(
+			"SELECT r.request_uuid, r.request_type, r.requested_name, r.version, r.created_at,
+				r.assigned_user_id, r.participant_note, c.name AS character_name
+			FROM `{$tables['character_requests']}` r INNER JOIN `{$tables['characters']}` c ON c.id = r.character_id
+			WHERE r.status = 'open' ORDER BY r.created_at ASC, r.id ASC LIMIT 101 OFFSET %d",
+			( $page - 1 ) * 100
+		) );
+		$url = admin_url( 'admin.php?page=roleplace-character-requests' );
+		?>
+		<div class="wrap">
+			<h1><?php esc_html_e( 'Character Requests', 'roleplace' ); ?></h1>
+			<?php self::queue_notice(); ?>
+			<?php if ( false === $rows ) : ?>
+				<div class="notice notice-error"><p><?php esc_html_e( 'The queue could not be loaded. Please try again.', 'roleplace' ); ?></p></div>
+			<?php elseif ( ! $rows ) : ?>
+				<p><?php esc_html_e( 'No open requests on this page.', 'roleplace' ); ?></p>
+			<?php else : ?>
+				<p><?php esc_html_e( 'Any moderator can decide an assigned request. Approving retirement also cancels a pending rename.', 'roleplace' ); ?></p>
+				<table class="widefat striped">
+					<thead><tr>
+						<th scope="col"><?php esc_html_e( 'Character and request', 'roleplace' ); ?></th>
+						<th scope="col"><?php esc_html_e( 'Player message', 'roleplace' ); ?></th>
+						<th scope="col"><?php esc_html_e( 'Moderator', 'roleplace' ); ?></th>
+						<th scope="col"><?php esc_html_e( 'Decision', 'roleplace' ); ?></th>
+					</tr></thead>
+					<tbody>
+						<?php foreach ( array_slice( $rows, 0, 100 ) as $row ) : ?>
+							<?php $assignee = $row->assigned_user_id ? get_userdata( (int) $row->assigned_user_id ) : false; ?>
+							<tr>
+								<th scope="row">
+									<strong><?php echo esc_html( $row->character_name ); ?></strong>
+									<br><?php echo esc_html( self::description( $row ) ); ?>
+									<br><small><?php echo esc_html( $row->created_at . ' UTC' ); ?></small>
+								</th>
+								<td><?php echo nl2br( esc_html( (string) $row->participant_note ) ); ?></td>
+								<td>
+									<?php echo esc_html( $assignee ? $assignee->display_name : __( 'Unassigned', 'roleplace' ) ); ?>
+									<?php if ( (int) $row->assigned_user_id !== get_current_user_id() ) : ?>
+										<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+											<?php self::moderation_fields( $row, $page ); ?>
+											<button class="button" name="moderation_action" value="assign"><?php esc_html_e( 'Assign to me', 'roleplace' ); ?></button>
+										</form>
+									<?php endif; ?>
+								</td>
+								<td>
+									<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+										<?php self::moderation_fields( $row, $page ); ?>
+										<label><?php esc_html_e( 'Public reason shown to the player', 'roleplace' ); ?>
+											<textarea class="widefat" name="public_reason" maxlength="500" rows="2" required></textarea>
+										</label>
+										<label><?php esc_html_e( 'Private moderator note (optional)', 'roleplace' ); ?>
+											<textarea class="widefat" name="private_note" maxlength="2000" rows="2"></textarea>
+										</label>
+										<button class="button button-primary" name="moderation_action" value="approve"><?php esc_html_e( 'Approve', 'roleplace' ); ?></button>
+										<button class="button" name="moderation_action" value="reject"><?php esc_html_e( 'Reject', 'roleplace' ); ?></button>
+									</form>
+								</td>
+							</tr>
+						<?php endforeach; ?>
+					</tbody>
+				</table>
+			<?php endif; ?>
+			<?php if ( $page > 1 ) : ?>
+				<a class="button" href="<?php echo esc_url( add_query_arg( 'paged', $page - 1, $url ) ); ?>"><?php esc_html_e( 'Previous page', 'roleplace' ); ?></a>
+			<?php endif; ?>
+			<?php if ( $rows && count( $rows ) > 100 ) : ?>
+				<a class="button" href="<?php echo esc_url( add_query_arg( 'paged', $page + 1, $url ) ); ?>"><?php esc_html_e( 'Next page', 'roleplace' ); ?></a>
+			<?php endif; ?>
+		</div>
+		<?php
+	}
+
+	private static function moderation_fields( object $row, int $page ): void {
+		self::fields( 'roleplace_character_request_moderate', $row->request_uuid, (int) $row->version );
+		echo '<input type="hidden" name="paged" value="' . esc_attr( (string) $page ) . '">';
+	}
+
+	private static function queue_notice(): void {
+		$code = $_GET['roleplace_result'] ?? '';
+		$message = match ( $code ) {
+			'assigned' => __( 'The request is assigned to you.', 'roleplace' ),
+			'approved' => __( 'Request approved. The character has been updated.', 'roleplace' ),
+			'rejected' => __( 'Request rejected. The player can see your reason.', 'roleplace' ),
+			'stale' => __( 'The request or character has changed. Check the updated queue before acting again.', 'roleplace' ),
+			'name_unavailable' => __( 'That name is unavailable. The request remains open.', 'roleplace' ),
+			'pending' => __( 'This action is still processing. Check the queue again shortly.', 'roleplace' ),
+			'failed' => __( 'The action could not be confirmed. Check the request and your entries before trying again.', 'roleplace' ),
+			default => '',
+		};
+		if ( '' !== $message ) {
+			$class = in_array( $code, array( 'assigned', 'approved', 'rejected' ), true ) ? 'notice-success' : 'notice-warning';
+			echo '<div class="notice ' . esc_attr( $class ) . '"><p>' . esc_html( $message ) . '</p></div>';
+		}
+	}
 }
