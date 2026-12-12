@@ -24,6 +24,10 @@ final class RolePlace_Migration {
 
 	public static function run(): void {
 		if ( self::is_complete() ) {
+			// Earlier activations could leave a completed install marked as upgrading.
+			if ( 'upgrading' === get_option( RolePlace_Installer::STATUS_OPTION ) && self::beta_writes_enabled() ) {
+				update_option( RolePlace_Installer::STATUS_OPTION, 'ready', false );
+			}
 			return;
 		}
 
@@ -54,6 +58,7 @@ final class RolePlace_Migration {
 			update_option( self::STATUS_OPTION, 'complete', false );
 			update_option( self::WRITES_OPTION, '1', false );
 			delete_option( self::ERROR_OPTION );
+			delete_option( RolePlace_Installer::ERROR_OPTION );
 			update_option( RolePlace_Installer::STATUS_OPTION, 'ready', false );
 		} catch ( Throwable $error ) {
 			update_option( self::STATUS_OPTION, 'failed', false );
@@ -106,6 +111,7 @@ final class RolePlace_Migration {
 
 	private static function start(): void {
 		$now = gmdate( 'Y-m-d H:i:s' );
+		update_option( RolePlace_Installer::STATUS_OPTION, 'upgrading', false );
 		update_option( self::TARGET_OPTION, ROLEPLACE_SCHEMA_VERSION, false );
 		update_option( self::STATUS_OPTION, 'running', false );
 		update_option( self::WRITES_OPTION, '0', false );
