@@ -73,6 +73,7 @@ final class RolePlace_Suspensions {
 		global $wpdb;
 		$table = RolePlace_Installer::tables()['suspensions'];
 		$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM `$table` WHERE user_id = %d AND status = 'active' ORDER BY id DESC LIMIT 1", $user_id ) );
+		if ( '' !== $wpdb->last_error ) return false;
 		if ( ! $row ) return null;
 		if ( $row->expires_at && strtotime( $row->expires_at . ' UTC' ) <= time() ) {
 			self::expire( $row );

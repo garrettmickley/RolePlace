@@ -163,6 +163,12 @@ $html = interaction( $mara, 'arrival' );
 $rename = fields( $html, 'value="rename"' ) + array( 'requested_name' => 'Map Keeper', 'participant_note' => 'A fictional note' );
 $retire = fields( $html, 'value="retire"' );
 check( $mara->uuid === $rename['character_uuid'] && '1' === $rename['character_version'], 'Missing character binding' );
+$wpdb->fail_on = 'FROM `wp_roleplace_suspensions`';
+submit( $rename, 403 );
+$wpdb->fail_on = '';
+$_SERVER['REQUEST_METHOD'] = 'GET';
+submit( $rename, 403 );
+$_SERVER['REQUEST_METHOD'] = 'POST';
 submit( array_replace( $rename, array( '_wpnonce' => 'invalid' ) ), 403 );
 foreach ( array( 0, 40 ) as $user ) submit( $rename, 403 );
 $user = 10;
@@ -184,6 +190,7 @@ submit( $retire + array( 'confirm_retirement' => '1' ) );
 $html = interaction( $mara );
 check( 2 === substr_count( $html, 'value="roleplace_character_request_cancel"' ) && ! str_contains( $html, 'value="roleplace_character_request"' ), 'Expected two pending requests' );
 $cancel = fields( $html, 'value="' . $retire['request_uuid'] . '"' );
+submit( array_replace( $cancel, array( '_wpnonce' => 'invalid' ) ), 403 );
 $user = 20;
 check( ! str_contains( interaction( $other ), 'Map Keeper' ), 'Another player saw the rename' );
 check( false === RolePlace_Character_Requests::cancel( $retire['request_uuid'], 1, wp_generate_uuid4() ), 'Another player cancelled the request' );
@@ -194,6 +201,7 @@ check( false === RolePlace_Character_Requests::approve( $rename['request_uuid'],
 
 $user = 30;
 $html = queue();
+check( false === RolePlace_Character_Requests::reject( $rename['request_uuid'], 1, '   ', 'Only a note', wp_generate_uuid4() ), 'Missing public reason accepted' );
 check( str_contains( $html, 'A fictional note' ) && ! str_contains( $html, $retire['request_uuid'] ), 'Queue missing note or includes closed request' );
 $assign = fields( $html, 'value="assign"' ) + array( 'moderation_action' => 'assign' );
 submit( array_replace( $assign, array( '_wpnonce' => 'invalid' ) ), 403 );
@@ -264,7 +272,7 @@ foreach ( array( $direct_rename, $direct_retire ) as $id ) {
 }
 check( 3 === count( RolePlace_Audit::for_command( $direct ) ) && 'open' === request_row( $unrelated )->status, 'Wrong direct retirement scope or events' );
 
-foreach ( array( 'START TRANSACTION', 'SELECT COUNT(*)', 'INSERT INTO `wp_roleplace_character_requests`', 'SET status = \'completed\'', 'INSERT INTO `wp_roleplace_audit_events`', 'COMMIT' ) as $failure ) {
+foreach ( array( 'START TRANSACTION', "AND (expires_at IS NULL", 'SELECT COUNT(*)', 'INSERT INTO `wp_roleplace_character_requests`', 'SET status = \'completed\'', 'INSERT INTO `wp_roleplace_audit_events`', 'COMMIT' ) as $failure ) {
 	$user = 10;
 	$wpdb = new Request_Database();
 	$owner = character( 10, 'Wren' );
@@ -283,6 +291,7 @@ check( str_contains( $html, 'unavailable' ) && ! str_contains( $html, 'Simulated
 $wpdb->fail_on = '';
 $user = 30;
 foreach ( array( 'SET status = \'cancelled\'', 'character_request.cancelled', 'character.retired', 'character_request.approved', 'COMMIT' ) as $failure ) {
+	$wpdb->queries = array();
 	$wpdb->fail_on = $failure;
 	$command = wp_generate_uuid4();
 	$result = RolePlace_Character_Requests::approve( $leave, 1, 'Approved', '', $command );
@@ -291,8 +300,19 @@ foreach ( array( 'SET status = \'cancelled\'', 'character_request.cancelled', 'c
 	check( 'active' === $wpdb->get_var( 'SELECT status FROM wp_roleplace_characters' ) && 'open' === request_row( $uuid )->status && 'open' === request_row( $leave )->status, "Partial retirement on $failure" );
 	check( ! RolePlace_Audit::for_command( $command ), "Partial audit trail on $failure" );
 }
+$wpdb->fail_on = 'WHERE name_key =';
+$lookup = RolePlace_Character_Requests::approve( $uuid, 1, 'Name check', '', wp_generate_uuid4() );
+$wpdb->fail_on = '';
+check( false === $lookup && 'open' === request_row( $uuid )->status, 'An unavailable name lookup allowed approval' );
 $wpdb->fail_on = 'character_request.cancelled';
 $result = RolePlace_Characters::retire( $owner->uuid, 1, 'Retire', '', wp_generate_uuid4() );
 $wpdb->fail_on = '';
 check( false === $result && 'active' === $wpdb->get_var( 'SELECT status FROM wp_roleplace_characters' ) && 'open' === request_row( $leave )->status, 'Partial direct retirement' );
+$direct_change = RolePlace_Characters::rename( $owner->uuid, 1, 'Songbird', 'New name', '', wp_generate_uuid4() );
+check( 'completed' === $direct_change['state'] && 'Songbird' === $wpdb->get_var( 'SELECT name FROM wp_roleplace_characters' ), 'Direct rename failed' );
+check( 'open' === request_row( $uuid )->status && 'open' === request_row( $leave )->status, 'Direct rename closed pending requests' );
+check( 'stale_character' === RolePlace_Characters::retire( $owner->uuid, 1, 'Old form', '', wp_generate_uuid4() )['code'], 'Stale direct retirement succeeded' );
+$user = 10;
+$wpdb->query( 'UPDATE wp_roleplace_character_requests SET requesting_user_id = NULL' );
+check( '' === RolePlace_Request_Views::player( null ), 'Detached requests shown to previous owner' );
 echo "Character request forms, permissions, history, moderation and rollback checks passed.\n";
