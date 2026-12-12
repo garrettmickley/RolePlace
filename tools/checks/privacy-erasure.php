@@ -144,16 +144,26 @@ $wpdb = new Privacy_Database();
 $empty = snapshot();
 check( ! RolePlace_Privacy::erase( 'missing@example.test' )['items_removed'] && ! erase_player()['items_removed'] && snapshot() === $empty, 'Unknown and empty accounts leave no records.' );
 check( is_wp_error( RolePlace_Privacy::erase( 'lookup-error@example.test' ) ), 'A failed lookup is not a missing account.' );
+RolePlace_Plugin::delete_user( 7 );
+check( $empty === snapshot(), 'Allow deletion after verifying absence of linked data.' );
+$wpdb->dbh->exec( "INSERT INTO wp_roleplace_reports (id,reporting_user_id,assigned_user_id,participant_note,private_note)
+	VALUES (1,8,7,'Other player','Review')" );
+$moderation = erase_player();
+$report = snapshot()['reports'][0];
+check( $moderation['items_removed'] && null === $report['assigned_user_id'] && 8 === $report['reporting_user_id'] &&
+	'Other player' === $report['participant_note'] && 'Review' === $report['private_note'], 'Handle moderation-only accounts without touching the reporter.' );
 $wpdb = fixture();
 $enabled = false;
 check( is_wp_error( erase_player() ) && ! $wpdb->queries, 'Disabled processing returns an error without database writes.' );
 $enabled = true;
 
 foreach ( array(
-	'START TRANSACTION', 'FROM `wp_roleplace_places`', 'FROM `wp_roleplace_characters`', 'UPDATE `wp_roleplace_characters`',
+	'START TRANSACTION', 'FROM `wp_roleplace_places`', 'FROM `wp_roleplace_user_guards`', 'FROM `wp_roleplace_characters`',
+	'FROM `wp_roleplace_character_requests`', 'FROM `wp_roleplace_audit_events`', 'UPDATE `wp_roleplace_characters`',
 	'UPDATE `wp_roleplace_character_name_history`', 'UPDATE `wp_roleplace_messages`', 'UPDATE `wp_roleplace_reports`',
 	'UPDATE `wp_roleplace_character_requests`', 'UPDATE `wp_roleplace_suspensions`', 'UPDATE `wp_roleplace_audit_events`',
-	'INSERT INTO `wp_roleplace_commands`', "SET status = 'completed'", 'INSERT INTO `wp_roleplace_audit_events`', 'COMMIT',
+	'INSERT INTO `wp_roleplace_commands`', "SET status = 'completed'", 'INSERT INTO `wp_roleplace_audit_events`',
+	'DELETE FROM `wp_roleplace_user_guards`', 'COMMIT',
 ) as $needle ) {
 	$wpdb = fixture();
 	$wpdb->failures = array( $needle );
@@ -161,8 +171,11 @@ foreach ( array(
 	$result = erase_player();
 	$rollback = in_array( 'ROLLBACK', $wpdb->queries, true );
 	check( is_wp_error( $result ) && $before === snapshot() && ( 'START TRANSACTION' === $needle ? 1 === count( $wpdb->queries ) : $rollback ) &&
-		! str_contains( $result->get_error_message(), 'private database detail' ), "Handle failure at $needle." );
+		! str_contains( $result->get_error_message(), 'private database detail' ) &&
+		( 'COMMIT' !== $needle || 'roleplace_erasure_uncertain' === $result->get_error_code() ), "Handle failure at $needle." );
 }
+$wpdb->failures = array();
+check( erase_player()['items_removed'], 'A failed transaction leaves the account eligible for retry.' );
 $wpdb = fixture();
 $wpdb->failures = array( 'UPDATE `wp_roleplace_reports`', 'ROLLBACK' );
 $result = erase_player();
@@ -188,4 +201,7 @@ try {
 } catch ( Deletion_Stopped $error ) {
 	check( ! str_contains( $error->getMessage(), 'private database detail' ) && str_contains( strtolower( $error->getMessage() ), 'retry' ), 'Stop deletion with a safe retry message.' );
 }
+$wpdb->failures = array();
+RolePlace_Plugin::delete_user( 7 );
+check( 0 === (int) $wpdb->get_var( 'SELECT COUNT(*) FROM wp_roleplace_characters WHERE user_id=7' ), 'Allow deletion after the underlying problem is resolved.' );
 exit( $failed ? 1 : 0 );

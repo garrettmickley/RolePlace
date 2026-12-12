@@ -100,6 +100,27 @@ class RolePlace_Privacy_Test extends WP_UnitTestCase {
 			AND status = 'retired' AND anonymized_at IS NOT NULL AND version = 2" ) );
 	}
 
+	public function test_deletion_stops_before_wordpress_removes_the_user_on_failure(): void {
+		$user = self::factory()->user->create();
+		$this->participate( $user );
+		$stop = static fn() => static function ( $message ) {
+			throw new RuntimeException( $message );
+		};
+		update_option( RolePlace_Migration::WRITES_OPTION, '0', false );
+		add_filter( 'wp_die_handler', $stop, 99 );
+		try {
+			wp_delete_user( $user );
+			$this->fail( 'WordPress deleted a user without confirming privacy erasure.' );
+		} catch ( RuntimeException $error ) {
+			$this->assertStringContainsString( 'retry', $error->getMessage() );
+		} finally {
+			remove_filter( 'wp_die_handler', $stop, 99 );
+			update_option( RolePlace_Migration::WRITES_OPTION, '1', false );
+		}
+		$this->assertNotFalse( get_userdata( $user ) );
+		$this->assertTrue( wp_delete_user( $user ) );
+	}
+
 	public function test_failed_update_rolls_back_character_and_command_and_allows_retry(): void {
 		global $wpdb;
 		$t     = RolePlace_Installer::tables();
