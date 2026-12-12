@@ -54,6 +54,7 @@ function __( $value, ...$args ) { return $value; }
 function esc_html( $value ) { return htmlspecialchars( $value, ENT_QUOTES ); }
 function esc_html__( $value, ...$args ) { return esc_html( $value ); }
 function esc_html_e( $value, ...$args ) { echo esc_html( $value ); }
+function esc_textarea( $value ) { return esc_html( $value ); }
 function esc_attr( $value ) { return esc_html( $value ); }
 function esc_attr_e( $value, ...$args ) { echo esc_attr( $value ); }
 function esc_url( $value ) { return esc_html( $value ); }

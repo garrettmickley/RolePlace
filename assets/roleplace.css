@@ -91,3 +91,50 @@
 	outline: .2rem solid currentColor;
 	outline-offset: .2rem;
 }
+
+.roleplace-requests {
+	margin-block-start: 1.5rem;
+	border-block-start: 1px solid currentColor;
+	padding-block-start: 1rem;
+	overflow-wrap: anywhere;
+}
+
+.roleplace-requests summary {
+	cursor: pointer;
+	font-weight: 700;
+}
+
+.roleplace-request-form fieldset {
+	display: grid;
+	gap: .75rem;
+	min-width: 0;
+	margin: 1.25rem 0 0;
+	padding: 1rem;
+}
+
+.roleplace-request-form legend {
+	font-weight: 700;
+	padding-inline: .35rem;
+}
+
+.roleplace-request-form p {
+	margin: 0;
+}
+
+.roleplace-request-form input[type="text"],
+.roleplace-request-form textarea {
+	box-sizing: border-box;
+	margin-block-start: .25rem;
+}
+
+.roleplace-request-form button {
+	justify-self: start;
+}
+
+.roleplace-request-history li {
+	margin-block: .75rem;
+}
+
+.roleplace-request-history form {
+	margin-block-start: .5rem;
+}

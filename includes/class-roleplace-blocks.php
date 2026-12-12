@@ -163,6 +163,11 @@ final class RolePlace_Blocks {
 					<button type="submit"><?php esc_html_e( 'Continue', 'roleplace' ); ?></button>
 				</form>
 			<?php endif; ?>
+			<?php
+			if ( in_array( $result->state, array( 'ready', 'arrival', 'needs_character' ), true ) ) {
+				echo RolePlace_Request_Views::player( $result->character );
+			}
+			?>
 		</section>
 		<?php
 		return (string) ob_get_clean();
