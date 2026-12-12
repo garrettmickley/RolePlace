@@ -4,6 +4,7 @@ The dates below come from the project's Git history. The version numbers identif
 
 ## Unreleased
 
+- Fixed [#4](https://github.com/garrettmickley/RolePlace/issues/4). Reports and Archive keep compact previews and let moderators expand the complete Action and Dialogue, including line breaks.
 - Fixed [#1](https://github.com/garrettmickley/RolePlace/issues/1). Reactivating a completed installation keeps the Place available. Opening the WordPress dashboard also restores Places left in maintenance by an earlier reactivation when the schema is current and writes are enabled.
 - Updated the setup instructions, design notes and contributor guidance for the beta. Documented the limits of the current moderation and privacy tools.
 - Implemented [#3](https://github.com/garrettmickley/RolePlace/issues/3). Players can request a rename or retirement, cancel a request and check their five most recent outcomes. Moderators can assign and decide requests under **Role.Place → Character Requests**. Retiring a character also closes its remaining requests.

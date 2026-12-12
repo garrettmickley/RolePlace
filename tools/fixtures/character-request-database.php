@@ -1,5 +1,5 @@
 <?php
-/** Minimal wpdb for fictional character requests. No site or persistent connection. */
+/** Minimal wpdb for fictional players and moderators. No site or persistent connection. */
 defined( 'ROLEPLACE_REQUEST_CHECK' ) || exit;
 
 final class Request_Database {
@@ -17,6 +17,14 @@ final class Request_Database {
 		$this->dbh->exec( "
 			CREATE TABLE wp_roleplace_places (id INTEGER PRIMARY KEY);
 			INSERT INTO wp_roleplace_places VALUES (1);
+			CREATE TABLE wp_roleplace_messages (id INTEGER PRIMARY KEY, place_id, message_uuid UNIQUE, sequence, character_name,
+				action, dialogue, visibility, visibility_version, hidden_at, hidden_by_user_id, visibility_public_reason,
+				visibility_private_note, updated_at, created_at);
+			CREATE TABLE wp_roleplace_reports (id INTEGER PRIMARY KEY, report_uuid UNIQUE, creation_idempotency_uuid,
+				place_id, message_id, message_uuid, message_visibility_at_report, reporting_user_id, reporting_character_id,
+				category, participant_note, status, open_guard, version, created_at, updated_at, assigned_user_id,
+				resolution_action, public_reason, private_note, resolved_by_user_id, resolved_at,
+				UNIQUE (reporting_character_id, message_id, open_guard));
 			CREATE TABLE wp_roleplace_user_guards (user_id INTEGER PRIMARY KEY, created_at, updated_at);
 			CREATE TABLE wp_roleplace_suspensions (id INTEGER PRIMARY KEY, user_id, status, expires_at);
 			CREATE TABLE wp_roleplace_characters (id INTEGER PRIMARY KEY, uuid, user_id, active_user_id UNIQUE,

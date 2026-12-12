@@ -119,7 +119,52 @@ final class RolePlace_Archive {
 		$cursor = isset( $_GET['cursor'] ) && is_string( $_GET['cursor'] ) ? sanitize_text_field( wp_unslash( $_GET['cursor'] ) ) : null;
 		$rows = self::search( $query, 50, $cursor );
 		$next = count( (array) $rows ) === 50 ? end( $rows ) : null;
-		?><div class="wrap"><h1><?php esc_html_e( 'RolePlace Archive', 'roleplace' ); ?></h1><form method="get" role="search"><input type="hidden" name="page" value="roleplace-archive"><label for="roleplace-archive-search" class="screen-reader-text"><?php esc_html_e( 'Search archive', 'roleplace' ); ?></label><input id="roleplace-archive-search" type="search" name="s" value="<?php echo esc_attr( $query ); ?>" maxlength="100"><button class="button"><?php esc_html_e( 'Search', 'roleplace' ); ?></button></form><table class="widefat striped"><caption class="screen-reader-text"><?php esc_html_e( 'RolePlace private message archive', 'roleplace' ); ?></caption><thead><tr><th><?php esc_html_e( 'When', 'roleplace' ); ?></th><th><?php esc_html_e( 'Character', 'roleplace' ); ?></th><th><?php esc_html_e( 'Content', 'roleplace' ); ?></th><th><?php esc_html_e( 'Visibility', 'roleplace' ); ?></th><th><?php esc_html_e( 'Action', 'roleplace' ); ?></th></tr></thead><tbody><?php foreach ( (array) $rows as $row ) : ?><tr><td><?php echo esc_html( $row->created_at ); ?></td><td><?php echo esc_html( $row->character_name ); ?></td><td><?php echo esc_html( wp_trim_words( trim( (string) $row->action . ' ' . (string) $row->dialogue ), 30 ) ); ?></td><td><?php echo esc_html( $row->visibility ); ?></td><td><form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"><input type="hidden" name="action" value="roleplace_message_visibility"><input type="hidden" name="message_uuid" value="<?php echo esc_attr( $row->message_uuid ); ?>"><input type="hidden" name="target" value="<?php echo esc_attr( 'hidden' === $row->visibility ? 'visible' : 'hidden' ); ?>"><input type="hidden" name="command_uuid" value="<?php echo esc_attr( wp_generate_uuid4() ); ?>"><input type="text" name="public_reason" maxlength="500" required aria-label="<?php esc_attr_e( 'Reason', 'roleplace' ); ?>"><button class="button" type="submit"><?php echo esc_html( 'hidden' === $row->visibility ? __( 'Restore', 'roleplace' ) : __( 'Hide', 'roleplace' ) ); ?></button><?php wp_nonce_field( 'roleplace_message_visibility' ); ?></form></td></tr><?php endforeach; ?></tbody></table><?php if ( $next ) : $next_cursor = strtotime( $next->created_at . ' UTC' ) . ':' . $next->id; ?><p><a class="button" href="<?php echo esc_url( add_query_arg( array( 'page' => 'roleplace-archive', 's' => $query, 'cursor' => $next_cursor ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Older messages', 'roleplace' ); ?></a></p><?php endif; ?></div><?php
+		?>
+		<div class="wrap">
+			<h1><?php esc_html_e( 'RolePlace Archive', 'roleplace' ); ?></h1>
+			<form method="get" role="search">
+				<input type="hidden" name="page" value="roleplace-archive">
+				<label for="roleplace-archive-search" class="screen-reader-text"><?php esc_html_e( 'Search archive', 'roleplace' ); ?></label>
+				<input id="roleplace-archive-search" type="search" name="s" value="<?php echo esc_attr( $query ); ?>" maxlength="100">
+				<button class="button"><?php esc_html_e( 'Search', 'roleplace' ); ?></button>
+			</form>
+			<table class="widefat striped">
+				<caption class="screen-reader-text"><?php esc_html_e( 'RolePlace private message archive', 'roleplace' ); ?></caption>
+				<thead><tr>
+					<th scope="col"><?php esc_html_e( 'When', 'roleplace' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'Character', 'roleplace' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'Content', 'roleplace' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'Visibility', 'roleplace' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'Action', 'roleplace' ); ?></th>
+				</tr></thead>
+				<tbody>
+				<?php foreach ( (array) $rows as $row ) : ?>
+					<tr>
+						<td><?php echo esc_html( $row->created_at ); ?></td>
+						<td><?php echo esc_html( $row->character_name ); ?></td>
+						<td><?php RolePlace_Moderation::message( $row, 30 ); ?></td>
+						<td><?php echo esc_html( $row->visibility ); ?></td>
+						<td>
+							<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+								<input type="hidden" name="action" value="roleplace_message_visibility">
+								<input type="hidden" name="message_uuid" value="<?php echo esc_attr( $row->message_uuid ); ?>">
+								<input type="hidden" name="target" value="<?php echo esc_attr( 'hidden' === $row->visibility ? 'visible' : 'hidden' ); ?>">
+								<input type="hidden" name="command_uuid" value="<?php echo esc_attr( wp_generate_uuid4() ); ?>">
+								<input type="text" name="public_reason" maxlength="500" required aria-label="<?php esc_attr_e( 'Reason', 'roleplace' ); ?>">
+								<button class="button" type="submit"><?php echo esc_html( 'hidden' === $row->visibility ? __( 'Restore', 'roleplace' ) : __( 'Hide', 'roleplace' ) ); ?></button>
+								<?php wp_nonce_field( 'roleplace_message_visibility' ); ?>
+							</form>
+						</td>
+					</tr>
+				<?php endforeach; ?>
+				</tbody>
+			</table>
+			<?php if ( $next ) : ?>
+				<?php $next_cursor = strtotime( $next->created_at . ' UTC' ) . ':' . $next->id; ?>
+				<p><a class="button" href="<?php echo esc_url( add_query_arg( array( 'page' => 'roleplace-archive', 's' => $query, 'cursor' => $next_cursor ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Older messages', 'roleplace' ); ?></a></p>
+			<?php endif; ?>
+		</div>
+		<?php
 	}
 
 	public static function handle_visibility(): void {

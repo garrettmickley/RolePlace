@@ -9,7 +9,7 @@ Track the [combined acceptance session](tests/README.md#milestone-1-acceptance) 
 1. **[Recover from reactivation](https://github.com/garrettmickley/RolePlace/issues/1).** Implemented with standalone regression coverage. Verify reactivation and automatic recovery on a WordPress site during runtime acceptance.
 2. **[Make repeated erasure reliable](https://github.com/garrettmickley/RolePlace/issues/2).** Implemented with standalone coverage. Verify competing erasures, rollback, repeat participation and account deletion on a disposable site.
 3. **[Connect character requests](https://github.com/garrettmickley/RolePlace/issues/3).** Implemented with standalone coverage. Verify the player forms, moderator queue, private history, unread conversation and competing retirement decisions in WordPress before packaging.
-4. **Show complete messages to moderators.** Let moderators expand long actions and dialogue in both Reports and Archive so they can review the full context before acting.
+4. **[Show complete messages to moderators](https://github.com/garrettmickley/RolePlace/issues/4).** Implemented with standalone coverage. Verify the keyboard controls, line breaks and moderation actions in Reports and Archive.
 5. **Explain the outcome of each action.** Show moderators when a change succeeded, failed or conflicted with another decision. Give players a link back to the configured Place after reporting a message.
 
 

@@ -143,7 +143,55 @@ final class RolePlace_Reports {
 		global $wpdb;
 		$t = RolePlace_Installer::tables();
 		$rows = $wpdb->get_results( "SELECT r.*, m.character_name, m.action, m.dialogue, m.visibility AS current_visibility FROM `{$t['reports']}` r INNER JOIN `{$t['messages']}` m ON m.id = r.message_id AND m.place_id = r.place_id WHERE r.status = 'open' ORDER BY r.created_at ASC, r.id ASC LIMIT 100" );
-		?><div class="wrap"><h1><?php esc_html_e( 'RolePlace Reports', 'roleplace' ); ?></h1><table class="widefat striped"><thead><tr><th><?php esc_html_e( 'Message', 'roleplace' ); ?></th><th><?php esc_html_e( 'Report', 'roleplace' ); ?></th><th><?php esc_html_e( 'Moderation', 'roleplace' ); ?></th></tr></thead><tbody><?php foreach ( (array) $rows as $row ) : ?><tr><td><strong><?php echo esc_html( $row->character_name ); ?></strong><br><?php echo esc_html( wp_trim_words( trim( (string) $row->action . ' ' . (string) $row->dialogue ), 40 ) ); ?><br><small><?php echo esc_html( sprintf( __( 'Visibility now: %1$s; when reported: %2$s', 'roleplace' ), $row->current_visibility, $row->message_visibility_at_report ) ); ?></small></td><td><?php echo esc_html( $row->category ); ?><br><?php echo esc_html( (string) $row->participant_note ); ?><?php if ( $row->assigned_user_id ) : ?><br><small><?php echo esc_html( sprintf( __( 'Assigned to user %d', 'roleplace' ), $row->assigned_user_id ) ); ?></small><?php endif; ?></td><td><form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"><input type="hidden" name="action" value="roleplace_moderate_report"><input type="hidden" name="report_uuid" value="<?php echo esc_attr( $row->report_uuid ); ?>"><input type="hidden" name="expected_version" value="<?php echo esc_attr( (string) $row->version ); ?>"><input type="hidden" name="command_uuid" value="<?php echo esc_attr( wp_generate_uuid4() ); ?>"><?php wp_nonce_field( 'roleplace_moderate_report' ); ?><label><?php esc_html_e( 'Public reason', 'roleplace' ); ?> <input name="public_reason" maxlength="500" required></label> <label><?php esc_html_e( 'Private note', 'roleplace' ); ?> <input name="private_note" maxlength="2000"></label> <label><?php esc_html_e( 'Resolution', 'roleplace' ); ?> <select name="resolution_action"><option value="none"><?php esc_html_e( 'No message change', 'roleplace' ); ?></option><option value="hide_message"><?php esc_html_e( 'Hide message', 'roleplace' ); ?></option></select></label> <button class="button" formnovalidate name="moderation_action" value="assign"><?php esc_html_e( 'Assign to me', 'roleplace' ); ?></button> <button class="button button-primary" name="moderation_action" value="resolve"><?php esc_html_e( 'Resolve', 'roleplace' ); ?></button> <button class="button" name="moderation_action" value="dismiss"><?php esc_html_e( 'Dismiss', 'roleplace' ); ?></button></form></td></tr><?php endforeach; ?></tbody></table></div><?php
+		?>
+		<div class="wrap">
+			<h1><?php esc_html_e( 'RolePlace Reports', 'roleplace' ); ?></h1>
+			<table class="widefat striped">
+				<thead><tr>
+					<th scope="col"><?php esc_html_e( 'Message', 'roleplace' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'Report', 'roleplace' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'Moderation', 'roleplace' ); ?></th>
+				</tr></thead>
+				<tbody>
+				<?php foreach ( (array) $rows as $row ) : ?>
+					<tr>
+						<td>
+							<strong><?php echo esc_html( $row->character_name ); ?></strong>
+							<?php RolePlace_Moderation::message( $row, 40 ); ?>
+							<small><?php echo esc_html( sprintf( __( 'Current visibility is %1$s. It was %2$s when reported.', 'roleplace' ), $row->current_visibility, $row->message_visibility_at_report ) ); ?></small>
+						</td>
+						<td>
+							<?php echo esc_html( $row->category ); ?><br><?php echo esc_html( (string) $row->participant_note ); ?>
+							<?php if ( $row->assigned_user_id ) : ?>
+								<br><small><?php echo esc_html( sprintf( __( 'Assigned to user %d', 'roleplace' ), $row->assigned_user_id ) ); ?></small>
+							<?php endif; ?>
+						</td>
+						<td>
+							<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+								<input type="hidden" name="action" value="roleplace_moderate_report">
+								<input type="hidden" name="report_uuid" value="<?php echo esc_attr( $row->report_uuid ); ?>">
+								<input type="hidden" name="expected_version" value="<?php echo esc_attr( (string) $row->version ); ?>">
+								<input type="hidden" name="command_uuid" value="<?php echo esc_attr( wp_generate_uuid4() ); ?>">
+								<?php wp_nonce_field( 'roleplace_moderate_report' ); ?>
+								<label><?php esc_html_e( 'Public reason', 'roleplace' ); ?> <input name="public_reason" maxlength="500" required></label>
+								<label><?php esc_html_e( 'Private note', 'roleplace' ); ?> <input name="private_note" maxlength="2000"></label>
+								<label><?php esc_html_e( 'Resolution', 'roleplace' ); ?>
+									<select name="resolution_action">
+										<option value="none"><?php esc_html_e( 'No message change', 'roleplace' ); ?></option>
+										<option value="hide_message"><?php esc_html_e( 'Hide message', 'roleplace' ); ?></option>
+									</select>
+								</label>
+								<button class="button" formnovalidate name="moderation_action" value="assign"><?php esc_html_e( 'Assign to me', 'roleplace' ); ?></button>
+								<button class="button button-primary" name="moderation_action" value="resolve"><?php esc_html_e( 'Resolve', 'roleplace' ); ?></button>
+								<button class="button" name="moderation_action" value="dismiss"><?php esc_html_e( 'Dismiss', 'roleplace' ); ?></button>
+							</form>
+						</td>
+					</tr>
+				<?php endforeach; ?>
+				</tbody>
+			</table>
+		</div>
+		<?php
 	}
 
 	public static function handle_moderation(): void {

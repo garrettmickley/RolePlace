@@ -53,7 +53,7 @@ Under **Role.Place → Settings**, you can require new users to acknowledge that
 
 ### Moderation and privacy
 
-In the **Role.Place** menu, use **Reports** to assign, resolve, or dismiss reports. Use **Archive** to search messages and hide or restore them. **Characters** lets moderators rename or retire a character. **Suspensions** lets them suspend a WordPress user from play, set an optional end time in UTC, or lift a suspension.
+In the **Role.Place** menu, use **Reports** to assign, resolve, or dismiss reports. Use **Archive** to search messages and hide or restore them. In either screen, expand **Full message** to read the entire Action and Dialogue before making a decision. You can use Tab to reach the summary and Enter or Space to toggle it. **Characters** lets moderators rename or retire a character. **Suspensions** lets them suspend a WordPress user from play, set an optional end time in UTC, or lift a suspension.
 
 Open **Role.Place → Character Requests** to see the oldest pending requests first. **Assign to me** tells other moderators you are reviewing a request. Any moderator can still decide it. Enter a public reason for the player, optionally add a private moderator note, then choose **Approve** or **Reject**. If another moderator acted first, review the updated queue. If a name is unavailable, the request stays open.
 
@@ -89,7 +89,7 @@ Repeat erasure requests can miss new activity, and some database failures may go
 
 If a Place stays in maintenance after you re-enable the plugin, see the [separate reactivation issue](https://github.com/garrettmickley/RolePlace/issues/1).
 
-Report and archive views can truncate long messages, moderation feedback is incomplete, and a report confirmation may link to the site homepage.
+Moderation feedback is incomplete, and a report confirmation may link to the site homepage.
 
 ## Development
 

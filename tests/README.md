@@ -24,6 +24,10 @@ Run `php tools/checks/reactivation.php` to check the installer and migration cla
 
 For fresh installs, outdated schemas and failed or running migrations, the script simulates another process holding the migration lock. It checks that both entry points attempt migration and leave the stored state intact while the lock is held. It does not execute a database upgrade.
 
+### Moderation regression check
+
+Run `php tools/checks/moderation.php` to render Reports and Archive with fictional messages. It checks compact previews, complete text, escaping, line breaks and moderator permissions. The check examines the generated HTML. Keyboard interaction is part of milestone acceptance.
+
 ### Character request regression check
 
 Run `php tools/checks/character-requests.php` independently with PHP CLI and PDO SQLite. It uses fictional accounts, simulated WordPress functions and a database in memory. It submits the generated forms to the registered handlers and checks authorization, duplicate submissions, the hourly limit, assignment, decisions, history, retirement and rollback. It cannot verify browser behavior or InnoDB locks.
@@ -49,7 +53,7 @@ All items below are deferred until the maintainer approves one combined session.
 
 - [ ] **#1 Reactivation.** Verify first activation, deactivate and reactivate twice, then check recovery from a stale maintenance status via the dashboard. Confirm disabled writes and failed or locked migrations stay protected.
 - [ ] **#3 Character requests.** Follow the [player and moderator steps](#character-request-acceptance) below.
-- [ ] **#4 Message review.** Verify full messages in Reports and Archive.
+- [ ] **#4 Message review.** In **Reports** and **Archive**, use Tab and Enter or Space to expand and collapse **Full message**. Check a long Action, long Dialogue, single-field messages, blank lines, unbroken text and literal markup. Verify the end of each message, the search and moderation controls and denial of access for a player.
 - [ ] **#5 Results and navigation.** Verify moderation feedback and the report confirmation link.
 - [ ] **#2 Privacy.** For privacy acceptance, run `tests/test-privacy.php` in that environment. Check rollback after a rejected update, contention between two connections, a fresh character after erasure and account deletion with writes disabled and then restored. Also verify the administrator sees a retryable error in WordPress and that retained free text remains available for review.
 
