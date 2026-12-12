@@ -35,3 +35,9 @@ Players experience a passing conversation. Hosts still need enough information t
 A player should be able to report a message they received. Moderators need its full context, and players should receive public reasons for decisions that affect them. Private moderator notes belong in the moderation tools. A hidden message should stay out of future conversation batches, and restoring it should not rewind anyone's reading position.
 
 Hosts need to know what the site stores and what survives an erasure request. Removing an account association cannot remove personal details someone wrote into a story. Keep those limits visible in the documentation and account tools as the beta evolves.
+
+## Treat each erasure as a fresh request
+
+A player can return after erasure and make a new character. Each request must check current account links under the Place and user locks. A previous completion says nothing about later activity. When there is no work, leave character versions and the audit trail alone.
+
+Keep the changes, completion record and audit events in one transaction. Report removal only after confirming the commit on the original connection. If confirmation fails, stop account deletion so the host can investigate and retry. Preserve decisions while removing identifiers, including references to a moderator on another player's records. The [retention table](README.md#what-happens-when-you-erase-personal-data) describes the host's review responsibilities.

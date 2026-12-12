@@ -6,7 +6,7 @@ Imagine a tavern where someone has nailed a map to the wall. You put the map on 
 
 > **Mara** *turns the map upside down and holds it to the light.* “That’s our cellar.”
 
-**Development status.** The source identifies itself as `0.2.0-beta.1`. Use a test site with fictional data while [beta reliability work](ROADMAP.md) is underway. The project has no packaged release yet. The automated checks on GitHub run without WordPress or a database.
+**Development status.** The source identifies itself as `0.2.0-beta.1`. Use a test site with fictional data while [beta reliability work](ROADMAP.md) is underway. The project has no packaged release yet. The automated checks on GitHub use fictional data in memory and run without WordPress or a database server.
 
 ## How play works
 
@@ -43,11 +43,33 @@ In the **Role.Place** menu, use **Reports** to assign, resolve, or dismiss repor
 
 **Messages stay in the site database after they leave the screen.** Moderators have a private archive. Hiding a message affects future delivery. Deactivating the plugin preserves its data.
 
-Role.Place integrates with the WordPress personal data export and erasure tools. Erasure is designed to remove account links and participant notes while retaining conversation text and moderation records. A message or moderator note can still contain identifying details. Explain retention to players and review retained material when handling an erasure request.
+### What happens when you erase personal data
 
-### Known beta limitations
+Use **Tools → Erase Personal Data** in WordPress. Each request checks what is currently linked to the account, including new activity since a previous erasure. If nothing further needs removal, Role.Place reports that outcome. A player who still has a WordPress account can return and create a new character.
+
+| Record | What Role.Place does |
+|---|---|
+| Active and retired characters | Retires active characters, removes account links and replaces names in character records, name history and message bylines. |
+| Messages | Keeps Action and Dialogue text, including anything the player wrote about themselves. |
+| Character requests | Cancels open requests and clears the account link, proposed name, search key and participant note on open and closed requests. |
+| Reports and suspensions | Removes participant links and notes, lifts active suspensions and preserves past decisions. |
+| Moderator and audit records | Removes matching account identifiers and identifying details from structured snapshots. Keeps decisions, reasons and private notes, flagging retained notes for review. |
+
+**Review free text separately.** A player may have typed a real name into a conversation, or a moderator may have included it in a note. Explain retention to players and review those records even after a successful erasure. Older erasures may also have left proposed names on requests already detached from an account. These need [separate cleanup](ROADMAP.md#historical-privacy-cleanup).
+
+### If erasure or account deletion stops
+
+Role.Place checks the numeric account ID before WordPress deletes a user. If it cannot confirm erasure, it stops deletion. Check the dashboard for a database upgrade or disabled writes and resolve any database errors with your host. If the outcome is uncertain, verify the account's remaining records with **Tools → Export Personal Data** and review the retained records before retrying. An empty export alone cannot confirm what happened to records that are already detached. Retry the original erasure or deletion once the problem is resolved.
+
+### Checking an older beta installation
+
+Several development snapshots share the version number `0.2.0-beta.1`. If your copy predates the [privacy fix](https://github.com/garrettmickley/RolePlace/issues/2), the following warning still applies to that copy.
 
 Reactivation can leave the Place in maintenance. Repeat erasure requests can miss new activity, and some database failures may go unreported. Verify the result of any erasure before treating it as complete.
+
+### Other beta limitations
+
+If a Place stays in maintenance after you re-enable the plugin, see the [separate reactivation issue](https://github.com/garrettmickley/RolePlace/issues/1).
 
 Player requests for character changes are still being connected to the interface. For now, contact a moderator. Report and archive views can truncate long messages, moderation feedback is incomplete, and a report confirmation may link to the site homepage.
 

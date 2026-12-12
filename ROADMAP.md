@@ -10,6 +10,12 @@ The goal for the first packaged beta is to let a host set up one Place and invit
 4. **Show complete messages to moderators.** Let moderators expand long actions and dialogue in both Reports and Archive so they can review the full context before acting.
 5. **Explain the outcome of each action.** Show moderators when a change succeeded, failed or conflicted with another decision. Give players a link back to the configured Place after reporting a message.
 
+The [privacy erasure fix](https://github.com/garrettmickley/RolePlace/issues/2) has standalone coverage. Verify competing erasures, rollback, repeat participation and account deletion on a disposable WordPress site during runtime acceptance.
+
+### Historical privacy cleanup
+
+Review character requests detached by earlier erasures. A separate cleanup should identify requests belonging to already anonymized characters, preview the affected count, and clear only leftover proposed names and search keys. Verify that active accounts and unrelated moderation records remain intact. The current eraser processes newly linked activity and does not run this historical cleanup.
+
 ## Milestone 2 — Beta usability
 
 Guide new players through character creation and explain what to do when the Place is quiet. Make it clear that pressing **Continue** with both fields empty checks for new conversation. Review the page on small screens and make every control usable by keyboard.
