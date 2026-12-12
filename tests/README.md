@@ -8,9 +8,15 @@ From the repository root, run the same checks as GitHub Actions.
 bash tools/check.sh
 ```
 
-The script needs Bash, Git, PHP CLI, Node.js and Composer 2. It checks tracked PHP and JavaScript syntax, validates the Composer manifest and lock, checks Git whitespace and runs any standalone PHP checks in `tools/checks/`. Stage new files first so Git includes them. Each standalone check runs in a separate process and must exit with a nonzero status on failure.
+The script needs Bash, Git, PHP CLI with PDO SQLite, Node.js and Composer 2. It checks tracked PHP and JavaScript syntax, validates the Composer manifest and lock, checks Git whitespace and runs any standalone PHP checks in `tools/checks/`. Stage new files first so Git includes them. Each standalone check runs in a separate process and must exit with a nonzero status on failure.
 
-GitHub Actions runs the script on PHP 8.1 through 8.5 for pushes and pull requests. It does not install project dependencies, load WordPress or connect to a database. A passing run leaves activation, upgrades, database behavior and browser interactions unverified.
+GitHub Actions runs the script on PHP 8.1 through 8.5 for pushes and pull requests. It does not install project dependencies, load WordPress or connect to a database server. A passing run leaves activation, upgrades, database server behavior and browser interactions unverified.
+
+### Privacy erasure regression check
+
+Run `php tools/checks/privacy-erasure.php` for the privacy cases alone. The real eraser, command and audit services run against fictional records in a fresh SQLite in-memory database. A small stand-in for WordPress simulates account lookups, the deletion hook, query failures and a replaced connection. It adapts MySQL syntax, removes locking clauses and represents unsigned owner IDs as text.
+
+The check covers repeat requests, new activity, retained records, unrelated users, disabled writes, failed transactions and retries. It cannot verify WordPress hook ordering, MySQL or MariaDB locking, or the behavior of a real lost connection.
 
 ### Reactivation regression check
 
@@ -32,3 +38,5 @@ WP_TESTS_DIR=/path/to/wordpress-tests-lib composer test
 ```
 
 The default library location is `/tmp/wordpress-tests-lib`. The bootstrap reads its `includes/functions.php` and `includes/bootstrap.php`. Keep standalone scripts outside this directory because the PHPUnit configuration discovers PHP files under `tests/`.
+
+For privacy acceptance, run `tests/test-privacy.php` in that environment. Check rollback after a rejected update, contention between two connections, a fresh character after erasure and account deletion with writes disabled and then restored. Also verify the administrator sees a retryable error in WordPress and that retained free text remains available for review.

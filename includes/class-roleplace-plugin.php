@@ -55,9 +55,15 @@ final class RolePlace_Plugin {
 	}
 
 	public static function delete_user( int $user_id ): void {
-		$user = get_userdata( $user_id );
-		if ( $user && is_email( $user->user_email ) ) {
-			RolePlace_Privacy::erase( $user->user_email, 1 );
+		$result = RolePlace_Privacy::erase_user( $user_id );
+		if ( is_wp_error( $result ) ) {
+			// WordPress ignores return values from the pre-deletion action.
+			wp_die(
+				esc_html__( 'Account deletion stopped because Role.Place could not confirm erasure.', 'roleplace' )
+					. ' ' . esc_html( $result->get_error_message() ),
+				esc_html__( 'Account deletion stopped', 'roleplace' ),
+				array( 'response' => 500, 'back_link' => true )
+			);
 		}
 	}
 }
