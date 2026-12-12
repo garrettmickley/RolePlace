@@ -5,6 +5,7 @@ The dates below come from the project's Git history. The version numbers identif
 ## Unreleased
 
 - Updated the setup instructions, design notes and contributor guidance for the beta. Documented the limits of the current moderation and privacy tools.
+- Implemented [#3](https://github.com/garrettmickley/RolePlace/issues/3). Players can request a rename or retirement, cancel a request and check their five most recent outcomes. Moderators can assign and decide requests under **Role.Place → Character Requests**. Retiring a character also closes its remaining requests.
 - Added automated PHP, JavaScript, Composer and Git checks that run without starting WordPress. The [testing guide](tests/README.md) covers the separate WordPress integration suite.
 
 ## 0.2.0-beta.1 (August 31–September 1, 2026)
