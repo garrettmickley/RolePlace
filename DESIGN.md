@@ -28,6 +28,14 @@ The beta delivers conversation in batches. Each character has a separate record 
 
 Only an intentional visit to the assigned page should advance play. Editor previews, background requests, and speculative loads must leave the character's place in the conversation alone. A failed submission should preserve the player's draft and unread messages. A retry of the same submission should produce at most one message.
 
+## Keep character requests separate from conversation
+
+Character changes belong in Interaction so players can ask for help without leaving the setting to find a moderator. The request forms post independently of **Continue**. A confirmation links back to the configured Place and leaves the player in control of when to read the next conversation batch.
+
+Requests belong to the account and refer to a specific character. A form from a previous visit must never change a replacement character. Show open requests and the five most recent outcomes even if the player has retired their last character. Select only the fields the player needs and require both the request and character to belong to the current account.
+
+One rename and one retirement can be pending together. Assignment coordinates moderators, while the request version decides whether a submitted action is still current. Lock competing requests in a consistent order. A retirement, the cancellation of any remaining requests and their audit events must commit together. Direct retirement follows the same rule. A moderator's public reason goes to the requester. Private notes stay out of player views.
+
 ## Keep the archive separate from play
 
 Players experience a passing conversation. Hosts still need enough information to handle reports, review moderation decisions, and respond to privacy requests. The private archive and moderation records serve those purposes. They should never supply old material just to make a quiet room look busy.

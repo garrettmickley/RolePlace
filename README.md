@@ -18,6 +18,14 @@ To listen, leave both fields empty and select **Continue**. Each visit or submis
 
 Players have no scrollback archive. If a message needs attention, open **Report this message** while it's on screen, choose a reason, and optionally add details for the moderator.
 
+### Request a character change
+
+Open **Manage your character** below **Continue**. Enter a proposed name and choose **Request rename**, or read the retirement notice, check the confirmation box and choose **Request retirement**. Either form lets you add a message to the moderator. You can keep playing while you wait. A proposed name stays available to other players until a moderator approves it.
+
+You can have one pending rename and one pending retirement at the same time. Use **Cancel request** to withdraw either one. The default limit is five submissions per account in a rolling hour, including requests you later cancel. Submitting or cancelling takes you to a confirmation without marking new conversation as read. **Return to the Place** starts a normal visit.
+
+Check **Open requests** and **Recent outcomes** on the Place page. You can see your own open requests and the five most recent decisions or cancellations across your characters. After retirement, **Your character requests** appears below the new character form. You can choose a new character, but the retired name stays reserved. Renaming or retiring a character leaves earlier message bylines intact.
+
 ## Set up a Place
 
 You need WordPress 6.8 or later, PHP 8.1 or later, and MySQL or MariaDB with InnoDB, transactions, and full-text indexing. This beta supports one Place per WordPress site.
@@ -46,6 +54,10 @@ Under **Role.Place → Settings**, you can require new users to acknowledge that
 ### Moderation and privacy
 
 In the **Role.Place** menu, use **Reports** to assign, resolve, or dismiss reports. Use **Archive** to search messages and hide or restore them. **Characters** lets moderators rename or retire a character. **Suspensions** lets them suspend a WordPress user from play, set an optional end time in UTC, or lift a suspension.
+
+Open **Role.Place → Character Requests** to see the oldest pending requests first. **Assign to me** tells other moderators you are reviewing a request. Any moderator can still decide it. Enter a public reason for the player, optionally add a private moderator note, then choose **Approve** or **Reject**. If another moderator acted first, review the updated queue. If a name is unavailable, the request stays open.
+
+Approving retirement cancels any pending rename. Retiring a character directly through **Characters** cancels both kinds of open requests for that character. The player sees an explanation for each cancellation.
 
 **Messages stay in the site database after they leave the screen.** Moderators have a private archive. Hiding a message affects future delivery. Deactivating the plugin preserves its data.
 
@@ -77,7 +89,7 @@ Repeat erasure requests can miss new activity, and some database failures may go
 
 If a Place stays in maintenance after you re-enable the plugin, see the [separate reactivation issue](https://github.com/garrettmickley/RolePlace/issues/1).
 
-Player requests for character changes are still being connected to the interface. For now, contact a moderator. Report and archive views can truncate long messages, moderation feedback is incomplete, and a report confirmation may link to the site homepage.
+Report and archive views can truncate long messages, moderation feedback is incomplete, and a report confirmation may link to the site homepage.
 
 ## Development
 

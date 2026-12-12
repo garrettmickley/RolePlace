@@ -6,6 +6,7 @@ The dates below come from the project's Git history. The version numbers identif
 
 - Fixed [#1](https://github.com/garrettmickley/RolePlace/issues/1). Reactivating a completed installation keeps the Place available. Opening the WordPress dashboard also restores Places left in maintenance by an earlier reactivation when the schema is current and writes are enabled.
 - Updated the setup instructions, design notes and contributor guidance for the beta. Documented the limits of the current moderation and privacy tools.
+- Implemented [#3](https://github.com/garrettmickley/RolePlace/issues/3). Players can request a rename or retirement, cancel a request and check their five most recent outcomes. Moderators can assign and decide requests under **Role.Place → Character Requests**. Retiring a character also closes its remaining requests.
 - Added automated PHP, JavaScript, Composer and Git checks that run without starting WordPress. The [testing guide](tests/README.md) covers the separate WordPress integration suite.
 - Fixed [#2](https://github.com/garrettmickley/RolePlace/issues/2). Erasure checks for new activity on every request, clears requested names and account references, and reports when there is nothing left to remove. WordPress account deletion stops if Role.Place cannot confirm erasure. Conversation text and moderator notes remain available for host review.
 

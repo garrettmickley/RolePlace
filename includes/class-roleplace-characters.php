@@ -32,112 +32,112 @@ final class RolePlace_Characters {
 	}
 	public static function rename( string $character_uuid, int $expected_version, string $name, string $public_reason, string $private_note, string $command_uuid, string $source = 'moderation' ): array|false {
 		$name = self::normalize_name( $name );
-		if ( ! RolePlace_Authorization::can_moderate() || ! self::valid_uuid( $command_uuid ) || '' === $name || self::length( $name ) > 80 || '' === trim( $public_reason ) || strlen( $public_reason ) > 500 || strlen( $private_note ) > 2000 ) {
+		if ( '' === $name || self::length( $name ) > 80 ) {
 			return false;
 		}
-		$character = self::find( $character_uuid );
-		if ( ! $character || ! RolePlace_Locks::ensure_user_guard( (int) $character->user_id ) ) {
-			return false;
-		}
-		return self::mutate( $character, $expected_version, $command_uuid, 'character.rename', function ( object $locked, string $lease ) use ( $name, $public_reason, $private_note, $command_uuid, $source ): array {
-			global $wpdb;
-			$tables = RolePlace_Installer::tables();
-			$name_key = self::lower( $name );
-			$duplicate = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM `{$tables['characters']}` WHERE name_key = %s AND id <> %d LIMIT 1", $name_key, $locked->id ) );
-			if ( null !== $duplicate ) {
-				throw new DomainException( 'name_unavailable' );
-			}
-			$now = gmdate( 'Y-m-d H:i:s' );
-			$new_version = (int) $locked->version + 1;
-			$updated = $wpdb->query( $wpdb->prepare( "UPDATE `{$tables['characters']}` SET name = %s, name_key = %s, version = version + 1, updated_at = %s WHERE id = %d AND status = 'active' AND version = %d", $name, $name_key, $now, $locked->id, $locked->version ) );
-			if ( 1 !== $updated ) {
-				throw new DomainException( 'stale_character' );
-			}
-			$closed = $wpdb->query( $wpdb->prepare( "UPDATE `{$tables['name_history']}` SET current_guard = NULL, valid_until = %s WHERE character_id = %d AND current_guard = 1", $now, $locked->id ) );
-			if ( 1 !== $closed ) {
-				throw new RuntimeException( 'name_history_close' );
-			}
-			$inserted = $wpdb->insert( $tables['name_history'], array( 'character_id' => (int) $locked->id, 'history_version' => $new_version, 'current_guard' => 1, 'name' => $name, 'name_key' => $name_key, 'valid_from' => $now, 'changed_by_user_id' => get_current_user_id(), 'change_source' => $source, 'created_at' => $now ) );
-			if ( 1 !== $inserted ) {
-				throw new RuntimeException( 'name_history_insert' );
-			}
-			$result = array( 'code' => 'character.renamed', 'subject_type' => 'character', 'subject_uuid' => $locked->uuid, 'version' => $new_version );
-			if ( ! RolePlace_Commands::complete( $command_uuid, $lease, $result ) ) {
-				throw new RuntimeException( 'command_completion' );
-			}
-			if ( ! RolePlace_Audit::record( array( 'command_uuid' => $command_uuid, 'place_id' => self::place_id(), 'actor_user_id' => get_current_user_id(), 'actor_type' => 'moderator', 'event_type' => 'character.renamed', 'subject_type' => 'character', 'subject_id' => (int) $locked->id, 'subject_uuid' => $locked->uuid, 'subject_user_id' => (int) $locked->user_id, 'public_reason' => $public_reason, 'private_note' => $private_note, 'before_state' => array( 'name' => $locked->name, 'status' => $locked->status, 'version' => (int) $locked->version ), 'after_state' => array( 'name' => $name, 'status' => 'active', 'version' => $new_version ) ) ) ) {
-				throw new RuntimeException( 'audit_insert' );
-			}
-			return array( 'state' => 'completed', 'code' => 'character.renamed', 'version' => $new_version, 'name' => $name );
-		} );
+		return self::mutate( $character_uuid, $expected_version, $name, $public_reason, $private_note, $command_uuid, $source );
 	}
 
 	public static function retire( string $character_uuid, int $expected_version, string $public_reason, string $private_note, string $command_uuid, string $source = 'moderation' ): array|false {
-		if ( ! RolePlace_Authorization::can_moderate() || ! self::valid_uuid( $command_uuid ) || '' === trim( $public_reason ) || strlen( $public_reason ) > 500 || strlen( $private_note ) > 2000 ) {
-			return false;
-		}
-		$character = self::find( $character_uuid );
-		if ( ! $character || ! RolePlace_Locks::ensure_user_guard( (int) $character->user_id ) ) {
-			return false;
-		}
-		return self::mutate( $character, $expected_version, $command_uuid, 'character.retire', function ( object $locked, string $lease ) use ( $public_reason, $private_note, $command_uuid, $source ): array {
-			global $wpdb;
-			$tables = RolePlace_Installer::tables();
-			$now = gmdate( 'Y-m-d H:i:s' );
-			$new_version = (int) $locked->version + 1;
-			$updated = $wpdb->query( $wpdb->prepare( "UPDATE `{$tables['characters']}` SET status = 'retired', active_user_id = NULL, version = version + 1, retired_at = %s, updated_at = %s WHERE id = %d AND status = 'active' AND version = %d", $now, $now, $locked->id, $locked->version ) );
-			if ( 1 !== $updated ) {
-				throw new DomainException( 'stale_character' );
-			}
-			$result = array( 'code' => 'character.retired', 'subject_type' => 'character', 'subject_uuid' => $locked->uuid, 'version' => $new_version );
-			if ( ! RolePlace_Commands::complete( $command_uuid, $lease, $result ) ) {
-				throw new RuntimeException( 'command_completion' );
-			}
-			if ( ! RolePlace_Audit::record( array( 'command_uuid' => $command_uuid, 'place_id' => self::place_id(), 'actor_user_id' => get_current_user_id(), 'actor_type' => 'moderator', 'event_type' => 'character.retired', 'subject_type' => 'character', 'subject_id' => (int) $locked->id, 'subject_uuid' => $locked->uuid, 'subject_user_id' => (int) $locked->user_id, 'public_reason' => $public_reason, 'private_note' => $private_note, 'before_state' => array( 'name' => $locked->name, 'status' => 'active', 'version' => (int) $locked->version ), 'after_state' => array( 'name' => $locked->name, 'status' => 'retired', 'version' => $new_version, 'source' => $source ) ) ) ) {
-				throw new RuntimeException( 'audit_insert' );
-			}
-			return array( 'state' => 'completed', 'code' => 'character.retired', 'version' => $new_version );
-		} );
+		return self::mutate( $character_uuid, $expected_version, null, $public_reason, $private_note, $command_uuid, $source );
 	}
 
-	private static function mutate( object $character, int $expected_version, string $command_uuid, string $command_type, callable $transition ): array|false {
-		global $wpdb;
+	private static function mutate(
+		string $uuid, int $expected_version, ?string $name, string $reason, string $note, string $command_uuid, string $source
+	): array|false {
+		if ( ! RolePlace_Authorization::can_moderate() || ! self::valid_uuid( $command_uuid )
+			|| '' === trim( $reason ) || strlen( $reason ) > 500 || strlen( $note ) > 2000 ) {
+			return false;
+		}
+		$character = self::find( $uuid );
 		$place_id = self::place_id();
-		$claim = RolePlace_Commands::claim( $command_uuid, $place_id, get_current_user_id(), null, $command_type, 'character', $character->uuid );
+		if ( ! $character || ! $place_id || ! $character->user_id || ! RolePlace_Locks::ensure_user_guard( (int) $character->user_id ) ) {
+			return false;
+		}
+		$type = null === $name ? 'character.retire' : 'character.rename';
+		$claim = RolePlace_Commands::claim( $command_uuid, $place_id, get_current_user_id(), null, $type, 'character', $character->uuid );
 		if ( ! $claim || 'claimed' !== $claim['state'] ) {
 			return $claim ? array( 'state' => $claim['state'], 'command' => $claim['command'] ?? null ) : false;
 		}
-		$lease = $claim['lease_uuid'];
-		if ( false === $wpdb->query( 'START TRANSACTION' ) ) {
-			RolePlace_Commands::release_retryable( $command_uuid, $lease, 'transaction_start' );
-			return false;
+		$change = static function ( object $locked, string $lease, array $open ) use ( $name, $reason, $note, $command_uuid, $source, $place_id ): array {
+			$key = null === $name ? null : self::lower( $name );
+			$result = self::apply_locked_change( $locked, $open, $name, $key, $reason, $note, $command_uuid, $source, $place_id, gmdate( 'Y-m-d H:i:s' ) );
+			if ( ! RolePlace_Commands::complete( $command_uuid, $lease, $result ) ) {
+				throw new RuntimeException( 'command_completion' );
+			}
+			$response = array( 'state' => 'completed', 'code' => $result['code'], 'version' => $result['version'] );
+			if ( null !== $name ) {
+				$response['name'] = $name;
+			}
+			return $response;
+		};
+		return RolePlace_Character_Transaction::run(
+			$character, $place_id, $command_uuid, $claim['lease_uuid'], $change, $expected_version, null === $name
+		);
+	}
+
+	/** @internal Both moderation paths hold the character and any competing requests locked. */
+	public static function apply_locked_change(
+		object $character, array $other_requests, ?string $name, ?string $key, string $reason, string $note,
+		string $command_uuid, string $source, int $place_id, string $now
+	): array {
+		global $wpdb;
+		if ( ! RolePlace_Authorization::can_moderate() ) {
+			throw new RuntimeException( 'moderation_not_allowed' );
 		}
-		try {
-			if ( ! RolePlace_Locks::lock_place() || ! RolePlace_Locks::lock_user( (int) $character->user_id ) ) {
-				throw new RuntimeException( 'coordination_lock' );
+		$tables = RolePlace_Installer::tables();
+		$version = (int) $character->version + 1;
+		$actor = get_current_user_id();
+		if ( null !== $name ) {
+			$matches = $wpdb->query( $wpdb->prepare(
+				"SELECT id FROM `{$tables['characters']}` WHERE name_key = %s AND id <> %d LIMIT 1",
+				$key, $character->id
+			) );
+			if ( false === $matches ) {
+				throw new RuntimeException( 'name_lookup' );
 			}
-			$locked = RolePlace_Locks::lock_character( (int) $character->id );
-			$command = RolePlace_Commands::lock( $command_uuid );
-			if ( ! $locked || ! $command || $lease !== $command->lease_uuid ) {
-				throw new RuntimeException( 'domain_lock' );
+			if ( $matches ) {
+				throw new DomainException( 'name_unavailable' );
 			}
-			if ( 'active' !== $locked->status || (int) $locked->version !== $expected_version ) {
-				throw new DomainException( 'stale_character' );
+			RolePlace_Character_Transaction::update_one( $wpdb->prepare(
+				"UPDATE `{$tables['characters']}` SET name = %s, name_key = %s, version = version + 1, updated_at = %s
+				WHERE id = %d AND status = 'active' AND version = %d",
+				$name, $key, $now, $character->id, $character->version
+			) );
+			RolePlace_Character_Transaction::update_one( $wpdb->prepare(
+				"UPDATE `{$tables['name_history']}` SET current_guard = NULL, valid_until = %s WHERE character_id = %d AND current_guard = 1",
+				$now, $character->id
+			) );
+			if ( 1 !== $wpdb->insert( $tables['name_history'], array(
+				'character_id' => (int) $character->id, 'history_version' => $version, 'current_guard' => 1,
+				'name' => $name, 'name_key' => $key, 'valid_from' => $now, 'changed_by_user_id' => $actor,
+				'change_source' => $source, 'created_at' => $now,
+			) ) ) {
+				throw new RuntimeException( 'history_insert' );
 			}
-			$result = $transition( $locked, $lease );
-			if ( false === $wpdb->query( 'COMMIT' ) ) {
-				throw new RuntimeException( 'commit' );
-			}
-			return $result;
-		} catch ( DomainException $error ) {
-			$wpdb->query( 'ROLLBACK' );
-			RolePlace_Commands::fail_deterministic( $command_uuid, $lease, $error->getMessage(), array( 'code' => $error->getMessage() ) );
-			return array( 'state' => 'failed', 'code' => $error->getMessage() );
-		} catch ( Throwable $error ) {
-			$wpdb->query( 'ROLLBACK' );
-			RolePlace_Commands::release_retryable( $command_uuid, $lease, 'character_retryable' );
-			return false;
+			$event = 'character.renamed';
+			$after = array( 'name' => $name, 'status' => 'active', 'version' => $version );
+		} else {
+			RolePlace_Character_Transaction::update_one( $wpdb->prepare(
+				"UPDATE `{$tables['characters']}` SET status = 'retired', active_user_id = NULL, version = version + 1, retired_at = %s, updated_at = %s
+				WHERE id = %d AND status = 'active' AND version = %d",
+				$now, $now, $character->id, $character->version
+			) );
+			RolePlace_Character_Requests::cancel_on_retirement( $other_requests, $command_uuid, $now );
+			$event = 'character.retired';
+			$after = array( 'name' => $character->name, 'status' => 'retired', 'version' => $version, 'source' => $source );
 		}
+		if ( ! RolePlace_Audit::record( array(
+			'command_uuid' => $command_uuid, 'place_id' => $place_id, 'actor_user_id' => $actor, 'actor_type' => 'moderator',
+			'event_type' => $event, 'subject_type' => 'character', 'subject_id' => (int) $character->id,
+			'subject_uuid' => $character->uuid, 'subject_user_id' => (int) $character->user_id,
+			'public_reason' => $reason, 'private_note' => $note,
+			'before_state' => array( 'name' => $character->name, 'status' => 'active', 'version' => (int) $character->version ),
+			'after_state' => $after,
+		) ) ) {
+			throw new RuntimeException( 'character_audit' );
+		}
+		return array( 'code' => $event, 'subject_type' => 'character', 'subject_uuid' => $character->uuid, 'version' => $version );
 	}
 
 	private static function find( string $uuid ): object|false|null {

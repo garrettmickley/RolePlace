@@ -188,6 +188,34 @@ class RolePlace_Concurrency_Test extends WP_UnitTestCase {
 		$this->cleanup_character_race( $tables, $user_id );
 	}
 
+	public function test_retirement_cancellation_wins_against_competing_rename_decision(): void {
+		$this->require_async_mysqli();
+		$table = RolePlace_Installer::tables()['character_requests'];
+		$uuid = wp_generate_uuid4();
+		$command = wp_generate_uuid4();
+		$first = $this->connection();
+		$second = $this->connection();
+		try {
+			$this->assertTrue( $first->query( "INSERT INTO `$table` (request_uuid, creation_idempotency_uuid, place_id, character_id, requesting_user_id, request_type, status, open_guard, version, created_at, updated_at) VALUES ('$uuid', '$command', 1, 889400, 889400, 'rename', 'open', 1, 1, UTC_TIMESTAMP(), UTC_TIMESTAMP())" ) );
+			$this->assertTrue( $first->query( 'START TRANSACTION' ) );
+			$this->assertTrue( $first->query( "UPDATE `$table` SET status = 'cancelled', open_guard = NULL, version = version + 1 WHERE request_uuid = '$uuid' AND status = 'open' AND version = 1" ) );
+			$this->assertTrue( $second->query( "UPDATE `$table` SET status = 'approved', open_guard = NULL, version = version + 1 WHERE request_uuid = '$uuid' AND status = 'open' AND version = 1", MYSQLI_ASYNC ) );
+			$this->assert_async_blocked( $second, 'Competing decision must wait for retirement.' );
+			$this->assertTrue( $first->commit() );
+			$read = array( $second );
+			$error = $reject = array();
+			$this->assertSame( 1, mysqli_poll( $read, $error, $reject, 2 ) );
+			$this->assertTrue( $second->reap_async_query() );
+			$this->assertSame( 0, $second->affected_rows );
+			$this->assertSame( 'cancelled', $first->query( "SELECT status FROM `$table` WHERE request_uuid = '$uuid'" )->fetch_object()->status );
+		} finally {
+			$first->rollback();
+			$second->close();
+			$first->query( "DELETE FROM `$table` WHERE request_uuid = '$uuid'" );
+			$first->close();
+		}
+	}
+
 	private function require_async_mysqli(): void {
 		if ( ! extension_loaded( 'mysqli' ) || ! defined( 'MYSQLI_ASYNC' ) ) $this->markTestSkipped( 'mysqli async queries are required.' );
 	}

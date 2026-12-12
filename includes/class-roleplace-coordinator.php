@@ -241,7 +241,7 @@ final class RolePlace_Coordinator {
 			if ( ! $this->commit() ) {
 				throw new RuntimeException( 'character commit' );
 			}
-			$character = (object) array( 'id' => $character_id, 'uuid' => $character_uuid, 'name' => $name, 'user_id' => $user_id );
+			$character = (object) array( 'id' => $character_id, 'uuid' => $character_uuid, 'name' => $name, 'user_id' => $user_id, 'version' => 1 );
 			return new RolePlace_Result( 'arrival', array( 'messages' => $messages, 'character' => $character, 'notice' => __( 'Your Character entered the Place.', 'roleplace' ) ) );
 		} catch ( Throwable $error ) {
 			$database_error = (string) $wpdb->last_error;

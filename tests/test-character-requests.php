@@ -93,4 +93,68 @@ class RolePlace_Character_Requests_Test extends WP_UnitTestCase {
 		$this->assertSame( 2, (int) $row->version );
 		$this->assertSame( $this->moderator_id, (int) $row->assigned_user_id );
 	}
+
+	public function test_player_requests_keep_unread_position_and_remain_private_after_retirement(): void {
+		global $wpdb;
+		$tables = RolePlace_Installer::tables();
+		$now = gmdate( 'Y-m-d H:i:s' );
+		$presence = array(
+			'place_id' => (int) $wpdb->get_var( "SELECT id FROM `{$tables['places']}` ORDER BY id LIMIT 1" ),
+			'character_id' => $this->character->id, 'last_seen_sequence' => 7,
+			'first_entered_at' => $now, 'last_looked_at' => $now,
+		);
+		$this->assertSame( 1, $wpdb->insert( $tables['presence'], $presence ) );
+		$before = $wpdb->get_row( "SELECT * FROM `{$tables['presence']}`" );
+		wp_set_current_user( $this->owner_id );
+		$rename = wp_generate_uuid4();
+		$retire = wp_generate_uuid4();
+		$cancel = wp_generate_uuid4();
+		RolePlace_Character_Requests::create( 'retire', '', '', $cancel, wp_generate_uuid4() );
+		$this->assertSame( 'completed', RolePlace_Character_Requests::cancel( $cancel, 1, wp_generate_uuid4() )['state'] );
+		RolePlace_Character_Requests::create( 'rename', 'Night Watch', '', $rename, wp_generate_uuid4() );
+		RolePlace_Character_Requests::create( 'retire', '', '', $retire, wp_generate_uuid4() );
+		$this->assertEquals( $before, $wpdb->get_row( "SELECT * FROM `{$tables['presence']}`" ) );
+
+		$other = self::factory()->user->create( array( 'role' => 'subscriber' ) );
+		get_user_by( 'id', $other )->add_cap( 'roleplace_participate' );
+		wp_set_current_user( $other );
+		$this->assertFalse( RolePlace_Character_Requests::cancel( $rename, 1, wp_generate_uuid4() ) );
+		wp_set_current_user( $this->moderator_id );
+		$command = wp_generate_uuid4();
+		$this->assertSame( 'completed', RolePlace_Character_Requests::approve( $retire, 1, 'Farewell', 'Internal note', $command )['state'] );
+		$this->assertCount( 3, RolePlace_Audit::for_command( $command ) );
+		$this->assertSame( 'cancelled', $wpdb->get_var( $wpdb->prepare( "SELECT status FROM `{$tables['character_requests']}` WHERE request_uuid = %s", $rename ) ) );
+		$this->assertSame( 'stale_request', RolePlace_Character_Requests::approve( $rename, 1, 'Late decision', '', wp_generate_uuid4() )['code'] );
+
+		wp_set_current_user( $this->owner_id );
+		$html = RolePlace_Request_Views::player( null );
+		$this->assertStringContainsString( 'Farewell', $html );
+		$this->assertStringContainsString( 'Night Watch', $html );
+		$this->assertStringNotContainsString( 'Internal note', $html );
+		wp_set_current_user( $other );
+		$this->assertSame( '', RolePlace_Request_Views::player( null ) );
+	}
+
+	public function test_direct_retirement_closes_both_requests_and_rejects_stale_form(): void {
+		global $wpdb;
+		$tables = RolePlace_Installer::tables();
+		wp_set_current_user( $this->owner_id );
+		RolePlace_Character_Requests::create( 'rename', 'Map Keeper', '', wp_generate_uuid4(), wp_generate_uuid4() );
+		RolePlace_Character_Requests::create( 'retire', '', '', wp_generate_uuid4(), wp_generate_uuid4() );
+		wp_set_current_user( $this->moderator_id );
+		$command = wp_generate_uuid4();
+		$result = RolePlace_Characters::retire( $this->character->uuid, 1, 'Host retirement', '', $command );
+		$this->assertSame( 'completed', $result['state'] );
+		$this->assertCount( 3, RolePlace_Audit::for_command( $command ) );
+		$this->assertSame( 2, (int) $wpdb->get_var( "SELECT COUNT(*) FROM `{$tables['character_requests']}` WHERE status = 'cancelled' AND version = 2 AND open_guard IS NULL AND public_reason <> ''" ) );
+		$now = gmdate( 'Y-m-d H:i:s' );
+		$this->assertSame( 1, $wpdb->insert( $tables['characters'], array(
+			'uuid' => wp_generate_uuid4(), 'user_id' => $this->owner_id, 'active_user_id' => $this->owner_id,
+			'name' => 'Next', 'name_key' => 'next', 'status' => 'active', 'version' => 1, 'created_at' => $now, 'updated_at' => $now,
+		) ) );
+		wp_set_current_user( $this->owner_id );
+		$result = RolePlace_Character_Requests::create( 'retire', '', '', wp_generate_uuid4(), wp_generate_uuid4(), $this->character->uuid, 1 );
+		$this->assertSame( 'stale_character', $result['code'] );
+		$this->assertSame( 0, (int) $wpdb->get_var( "SELECT COUNT(*) FROM `{$tables['character_requests']}` WHERE status = 'open'" ) );
+	}
 }
