@@ -10,8 +10,7 @@ Track the [combined acceptance session](tests/README.md#milestone-1-acceptance) 
 2. **[Make repeated erasure reliable](https://github.com/garrettmickley/RolePlace/issues/2).** Implemented with standalone coverage. Verify competing erasures, rollback, repeat participation and account deletion on a disposable site.
 3. **[Connect character requests](https://github.com/garrettmickley/RolePlace/issues/3).** Implemented with standalone coverage. Verify the player forms, moderator queue, private history, unread conversation and competing retirement decisions in WordPress before packaging.
 4. **[Show complete messages to moderators](https://github.com/garrettmickley/RolePlace/issues/4).** Implemented with standalone coverage. Verify the keyboard controls, line breaks and moderation actions in Reports and Archive.
-5. **Explain the outcome of each action.** Show moderators when a change succeeded, failed or conflicted with another decision. Give players a link back to the configured Place after reporting a message.
-
+5. **[Explain the outcome of each action](https://github.com/garrettmickley/RolePlace/issues/5).** Implemented with standalone coverage. Verify notices, duplicate submissions, competing decisions and the return link on a nested Place page.
 
 ### Historical privacy cleanup
 

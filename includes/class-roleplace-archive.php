@@ -44,9 +44,9 @@ final class RolePlace_Archive {
 		return '' !== $wpdb->last_error || ! is_array( $rows ) ? false : $rows;
 	}
 
-	public static function transition_visibility( string $message_uuid, string $target, string $public_reason, string $private_note, string $command_uuid ): array|false {
+	public static function transition_visibility( string $message_uuid, string $target, string $public_reason, string $private_note, string $command_uuid, ?int $expected_version = null ): array|false {
 		global $wpdb;
-		if ( ! RolePlace_Authorization::can_moderate() || ! in_array( $target, array( 'visible', 'hidden' ), true ) || '' === trim( $public_reason ) || strlen( $public_reason ) > 500 || strlen( $private_note ) > 2000 ) {
+		if ( ! RolePlace_Authorization::can_moderate() || ! preg_match( '/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iD', $command_uuid ) || ! in_array( $target, array( 'visible', 'hidden' ), true ) || '' === trim( $public_reason ) || strlen( $public_reason ) > 500 || strlen( $private_note ) > 2000 ) {
 			return false;
 		}
 		$place_id = self::place_id();
@@ -59,6 +59,7 @@ final class RolePlace_Archive {
 			return $claimed ? array( 'state' => $claimed['state'], 'command' => $claimed['command'] ?? null ) : false;
 		}
 		$lease = $claimed['lease_uuid'];
+		$connection = $wpdb->dbh;
 		if ( false === $wpdb->query( 'START TRANSACTION' ) ) {
 			RolePlace_Commands::release_retryable( $command_uuid, $lease, 'transaction_start' );
 			return false;
@@ -70,14 +71,21 @@ final class RolePlace_Archive {
 			if ( ! $place || ! $locked || ! $command || 'pending' !== $command->status || $lease !== $command->lease_uuid ) {
 				throw new RuntimeException( 'stale visibility command' );
 			}
+			if ( null !== $expected_version && (int) $locked->visibility_version !== $expected_version ) {
+				if ( false === $wpdb->query( 'ROLLBACK' ) || ! RolePlace_Commands::fail_deterministic( $command_uuid, $lease, 'stale_message', array( 'code' => 'stale_message' ) ) ) {
+					return false;
+				}
+				return array( 'state' => 'failed', 'code' => 'stale_message' );
+			}
 			if ( $locked->visibility === $target ) {
-				RolePlace_Commands::complete( $command_uuid, $lease, array( 'code' => 'already_' . $target, 'subject_type' => 'message', 'subject_uuid' => $message_uuid, 'version' => (int) $locked->visibility_version ) );
-				$wpdb->query( 'COMMIT' );
+				if ( ! RolePlace_Commands::complete( $command_uuid, $lease, array( 'code' => 'already_' . $target, 'subject_type' => 'message', 'subject_uuid' => $message_uuid, 'version' => (int) $locked->visibility_version ) ) || $connection !== $wpdb->dbh || false === $wpdb->query( 'COMMIT' ) || $connection !== $wpdb->dbh ) {
+					throw new RuntimeException( 'visibility completion' );
+				}
 				return array( 'state' => 'completed', 'code' => 'already_' . $target );
 			}
 			$now = gmdate( 'Y-m-d H:i:s' );
 			$event = 'hidden' === $target ? 'message.hidden' : 'message.restored';
-			$updated = $wpdb->query( $wpdb->prepare( "UPDATE `" . RolePlace_Installer::tables()['messages'] . "` SET visibility = %s, visibility_version = visibility_version + 1, hidden_at = %s, hidden_by_user_id = %d, visibility_public_reason = %s, visibility_private_note = %s, updated_at = %s WHERE id = %d AND visibility_version = %d", $target, 'hidden' === $target ? $now : null, get_current_user_id(), $public_reason, '' !== $private_note ? $private_note : null, $now, $locked->id, $locked->visibility_version ) );
+			$updated = $wpdb->query( $wpdb->prepare( "UPDATE `" . RolePlace_Installer::tables()['messages'] . "` SET visibility = %s, visibility_version = visibility_version + 1, hidden_at = NULLIF(%s, ''), hidden_by_user_id = %d, visibility_public_reason = %s, visibility_private_note = %s, updated_at = %s WHERE id = %d AND visibility_version = %d", $target, 'hidden' === $target ? $now : null, get_current_user_id(), $public_reason, '' !== $private_note ? $private_note : null, $now, $locked->id, $locked->visibility_version ) );
 			if ( 1 !== $updated ) {
 				throw new RuntimeException( 'stale visibility update' );
 			}
@@ -88,7 +96,7 @@ final class RolePlace_Archive {
 			if ( ! RolePlace_Audit::record( array( 'command_uuid' => $command_uuid, 'place_id' => $place_id, 'actor_user_id' => get_current_user_id(), 'actor_type' => 'moderator', 'event_type' => $event, 'subject_type' => 'message', 'subject_id' => (int) $locked->id, 'subject_uuid' => $message_uuid, 'public_reason' => $public_reason, 'private_note' => $private_note, 'before_state' => array( 'visibility' => $locked->visibility, 'version' => (int) $locked->visibility_version ), 'after_state' => array( 'visibility' => $target, 'version' => $new_version ) ) ) ) {
 				throw new RuntimeException( 'audit insert' );
 			}
-			if ( false === $wpdb->query( 'COMMIT' ) ) {
+			if ( $connection !== $wpdb->dbh || false === $wpdb->query( 'COMMIT' ) || $connection !== $wpdb->dbh ) {
 				throw new RuntimeException( 'visibility commit' );
 			}
 			return array( 'state' => 'completed', 'code' => $event, 'version' => $new_version );
@@ -122,6 +130,7 @@ final class RolePlace_Archive {
 		?>
 		<div class="wrap">
 			<h1><?php esc_html_e( 'RolePlace Archive', 'roleplace' ); ?></h1>
+			<?php RolePlace_Moderation::notice( 'archive' ); ?>
 			<form method="get" role="search">
 				<input type="hidden" name="page" value="roleplace-archive">
 				<label for="roleplace-archive-search" class="screen-reader-text"><?php esc_html_e( 'Search archive', 'roleplace' ); ?></label>
@@ -148,6 +157,7 @@ final class RolePlace_Archive {
 							<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 								<input type="hidden" name="action" value="roleplace_message_visibility">
 								<input type="hidden" name="message_uuid" value="<?php echo esc_attr( $row->message_uuid ); ?>">
+								<input type="hidden" name="expected_version" value="<?php echo esc_attr( (string) $row->visibility_version ); ?>">
 								<input type="hidden" name="target" value="<?php echo esc_attr( 'hidden' === $row->visibility ? 'visible' : 'hidden' ); ?>">
 								<input type="hidden" name="command_uuid" value="<?php echo esc_attr( wp_generate_uuid4() ); ?>">
 								<input type="text" name="public_reason" maxlength="500" required aria-label="<?php esc_attr_e( 'Reason', 'roleplace' ); ?>">
@@ -171,12 +181,11 @@ final class RolePlace_Archive {
 		if ( ! RolePlace_Authorization::can_moderate() || ! check_admin_referer( 'roleplace_message_visibility' ) ) {
 			wp_die( esc_html__( 'The visibility request was not authorized.', 'roleplace' ), '', array( 'response' => 403 ) );
 		}
-		$message_uuid = isset( $_POST['message_uuid'] ) ? sanitize_text_field( wp_unslash( $_POST['message_uuid'] ) ) : '';
-		$target = isset( $_POST['target'] ) ? sanitize_key( wp_unslash( $_POST['target'] ) ) : '';
-		$reason = isset( $_POST['public_reason'] ) ? sanitize_textarea_field( wp_unslash( $_POST['public_reason'] ) ) : '';
-		$command = isset( $_POST['command_uuid'] ) ? sanitize_text_field( wp_unslash( $_POST['command_uuid'] ) ) : wp_generate_uuid4();
-		self::transition_visibility( $message_uuid, $target, $reason, '', $command );
-		wp_safe_redirect( admin_url( 'admin.php?page=roleplace-archive' ) );
-		exit;
+		$post = static fn( string $key ): string => isset( $_POST[ $key ] ) && is_string( $_POST[ $key ] ) ? sanitize_textarea_field( wp_unslash( $_POST[ $key ] ) ) : '';
+		$version = $post( 'expected_version' );
+		$result = ctype_digit( $version ) && (int) $version > 0 ? self::transition_visibility(
+			$post( 'message_uuid' ), sanitize_key( $post( 'target' ) ), $post( 'public_reason' ), '', $post( 'command_uuid' ), (int) $version
+		) : false;
+		RolePlace_Moderation::redirect( 'archive', $result );
 	}
 }

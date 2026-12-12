@@ -27,6 +27,7 @@ final class RolePlace_Suspensions {
 		?>
 		<div class="wrap">
 			<h1><?php esc_html_e( 'RolePlace Suspensions', 'roleplace' ); ?></h1>
+			<?php RolePlace_Moderation::notice( 'suspensions' ); ?>
 			<h2><?php esc_html_e( 'Suspend a participant', 'roleplace' ); ?></h2>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="roleplace_create_suspension">
@@ -59,14 +60,14 @@ final class RolePlace_Suspensions {
 		$user_id = isset( $_POST['user_id'] ) ? absint( $_POST['user_id'] ) : 0;
 		$raw_expiry = isset( $_POST['expires_at'] ) && is_string( $_POST['expires_at'] ) ? sanitize_text_field( wp_unslash( $_POST['expires_at'] ) ) : '';
 		$expires_at = '' === $raw_expiry ? null : strtotime( $raw_expiry . ' UTC' );
-		$result = self::create( $user_id, false === $expires_at ? 0 : $expires_at, self::post_text( 'public_reason' ), self::post_text( 'private_note' ), self::post_text( 'suspension_uuid' ), self::post_text( 'command_uuid' ) );
-		self::redirect_with_result( $result );
+		$result = false === $expires_at ? false : self::create( $user_id, $expires_at, self::post_text( 'public_reason' ), self::post_text( 'private_note' ), self::post_text( 'suspension_uuid' ), self::post_text( 'command_uuid' ) );
+		RolePlace_Moderation::redirect( 'suspensions', $result );
 	}
 
 	public static function handle_lift(): void {
 		self::authorize_post( 'roleplace_lift_suspension' );
 		$result = self::lift( self::post_text( 'suspension_uuid' ), isset( $_POST['expected_version'] ) ? absint( $_POST['expected_version'] ) : 0, self::post_text( 'public_reason' ), self::post_text( 'private_note' ), self::post_text( 'command_uuid' ) );
-		self::redirect_with_result( $result );
+		RolePlace_Moderation::redirect( 'suspensions', $result );
 	}
 
 	public static function effective_for_user( int $user_id ): object|false|null {
@@ -85,26 +86,33 @@ final class RolePlace_Suspensions {
 	public static function create( int $user_id, ?int $expires_at, string $public_reason, string $private_note, string $suspension_uuid, string $command_uuid ): array|false {
 		global $wpdb;
 		if ( ! RolePlace_Authorization::can_moderate() || $user_id < 1 || ! get_user_by( 'id', $user_id ) || '' === trim( $public_reason ) || strlen( $public_reason ) > 500 || strlen( $private_note ) > 2000 || ! self::valid_uuid( $suspension_uuid ) || ! self::valid_uuid( $command_uuid ) ) return false;
-		self::effective_for_user( $user_id );
+		if ( false === self::effective_for_user( $user_id ) ) return false;
 		if ( ! RolePlace_Locks::ensure_user_guard( $user_id ) ) return false;
 		$place_id = self::place_id();
 		$claim = RolePlace_Commands::claim( $command_uuid, $place_id, get_current_user_id(), null, 'suspension.create', 'suspension', $suspension_uuid );
 		if ( ! $claim || 'claimed' !== $claim['state'] ) return $claim ? array( 'state' => $claim['state'] ) : false;
 		$lease = $claim['lease_uuid'];
-		if ( false === $wpdb->query( 'START TRANSACTION' ) ) return false;
+		$connection = $wpdb->dbh;
+		if ( false === $wpdb->query( 'START TRANSACTION' ) ) {
+			RolePlace_Commands::release_retryable( $command_uuid, $lease, 'transaction_start' );
+			return false;
+		}
 		try {
 			if ( ! RolePlace_Locks::lock_place() || ! RolePlace_Locks::lock_user( $user_id ) ) { throw new RuntimeException( 'suspension lock' ); }
 			$table = RolePlace_Installer::tables()['suspensions'];
 			$existing = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM `$table` WHERE place_id = %d AND active_user_guard = %d FOR UPDATE", $place_id, $user_id ) );
+			if ( '' !== $wpdb->last_error ) throw new RuntimeException( 'suspension lookup' );
 			$command = RolePlace_Commands::lock( $command_uuid );
 			if ( ! $command || $lease !== $command->lease_uuid ) { throw new RuntimeException( 'command lock' ); }
-			if ( $existing ) { throw new RuntimeException( 'active suspension exists' ); }
+			if ( $existing ) throw new DomainException( 'active_suspension' );
 			$now = gmdate( 'Y-m-d H:i:s' );
 			if ( 1 !== $wpdb->insert( $table, array( 'suspension_uuid' => $suspension_uuid, 'place_id' => $place_id, 'user_id' => $user_id, 'active_user_guard' => $user_id, 'status' => 'active', 'version' => 1, 'public_reason' => $public_reason, 'private_note' => '' !== $private_note ? $private_note : null, 'starts_at' => $now, 'expires_at' => $expires_at ? gmdate( 'Y-m-d H:i:s', $expires_at ) : null, 'created_by_user_id' => get_current_user_id(), 'created_at' => $now, 'updated_at' => $now ) ) ) { throw new RuntimeException( 'suspension insert' ); }
 			if ( ! RolePlace_Commands::complete( $command_uuid, $lease, array( 'code' => 'suspension.created', 'subject_type' => 'suspension', 'subject_uuid' => $suspension_uuid, 'version' => 1 ) ) ) { throw new RuntimeException( 'command completion' ); }
 			if ( ! RolePlace_Audit::record( array( 'command_uuid' => $command_uuid, 'place_id' => $place_id, 'actor_user_id' => get_current_user_id(), 'actor_type' => 'moderator', 'event_type' => 'suspension.created', 'subject_type' => 'suspension', 'subject_uuid' => $suspension_uuid, 'subject_user_id' => $user_id, 'public_reason' => $public_reason, 'private_note' => $private_note, 'after_state' => array( 'status' => 'active', 'version' => 1, 'expires_at' => $expires_at ) ) ) ) { throw new RuntimeException( 'audit insert' ); }
-			if ( false === $wpdb->query( 'COMMIT' ) ) { throw new RuntimeException( 'commit' ); }
-			return array( 'state' => 'completed', 'suspension_uuid' => $suspension_uuid );
+			if ( $connection !== $wpdb->dbh || false === $wpdb->query( 'COMMIT' ) || $connection !== $wpdb->dbh ) { throw new RuntimeException( 'commit' ); }
+			return array( 'state' => 'completed', 'code' => 'suspension.created', 'suspension_uuid' => $suspension_uuid );
+		} catch ( DomainException $error ) {
+			return self::conflict( $command_uuid, $lease, $error->getMessage() );
 		} catch ( Throwable $error ) {
 			$wpdb->query( 'ROLLBACK' );
 			RolePlace_Commands::release_retryable( $command_uuid, $lease, 'suspension_retryable' );
@@ -124,20 +132,49 @@ final class RolePlace_Suspensions {
 		$claim = RolePlace_Commands::claim( $command_uuid, (int) $row->place_id, get_current_user_id(), null, 'suspension.lift', 'suspension', $suspension_uuid );
 		if ( ! $claim || 'claimed' !== $claim['state'] ) return $claim ? array( 'state' => $claim['state'] ) : false;
 		$lease = $claim['lease_uuid'];
-		$wpdb->query( 'START TRANSACTION' );
+		$connection = $wpdb->dbh;
+		if ( false === $wpdb->query( 'START TRANSACTION' ) ) {
+			RolePlace_Commands::release_retryable( $command_uuid, $lease, 'transaction_start' );
+			return false;
+		}
 		try {
-			RolePlace_Locks::lock_place(); RolePlace_Locks::lock_user( (int) $row->user_id );
+			if ( ! RolePlace_Locks::lock_place() || ! RolePlace_Locks::lock_user( (int) $row->user_id ) ) {
+				throw new RuntimeException( 'suspension_lock' );
+			}
 			$locked = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM `$table` WHERE id = %d FOR UPDATE", $row->id ) );
-			RolePlace_Commands::lock( $command_uuid );
+			$command = RolePlace_Commands::lock( $command_uuid );
+			if ( ! $locked || ! $command || $lease !== $command->lease_uuid || $connection !== $wpdb->dbh ) {
+				throw new RuntimeException( 'suspension_command' );
+			}
+			if ( 'active' !== $locked->status || (int) $locked->version !== $expected_version ) {
+				throw new DomainException( 'stale_suspension' );
+			}
 			$now = gmdate( 'Y-m-d H:i:s' );
 			$updated = $wpdb->query( $wpdb->prepare( "UPDATE `$table` SET status = 'lifted', active_user_guard = NULL, version = version + 1, public_reason = %s, private_note = %s, resolved_by_user_id = %d, resolved_at = %s, updated_at = %s WHERE id = %d AND status = 'active' AND version = %d", $public_reason, $private_note, get_current_user_id(), $now, $now, $locked->id, $expected_version ) );
-			if ( 1 !== $updated ) throw new RuntimeException( 'stale suspension' );
+			if ( false === $updated ) throw new RuntimeException( 'suspension_update' );
+			if ( 1 !== $updated ) throw new DomainException( 'stale_suspension' );
 			$new_version = $expected_version + 1;
 			if ( ! RolePlace_Commands::complete( $command_uuid, $lease, array( 'code' => 'suspension.lifted', 'subject_type' => 'suspension', 'subject_uuid' => $suspension_uuid, 'version' => $new_version ) ) ) throw new RuntimeException( 'command completion' );
 			if ( ! RolePlace_Audit::record( array( 'command_uuid' => $command_uuid, 'place_id' => (int) $row->place_id, 'actor_user_id' => get_current_user_id(), 'actor_type' => 'moderator', 'event_type' => 'suspension.lifted', 'subject_type' => 'suspension', 'subject_uuid' => $suspension_uuid, 'subject_user_id' => (int) $row->user_id, 'public_reason' => $public_reason, 'private_note' => $private_note, 'before_state' => array( 'status' => 'active', 'version' => $expected_version ), 'after_state' => array( 'status' => 'lifted', 'version' => $new_version ) ) ) ) throw new RuntimeException( 'audit insert' );
-			$wpdb->query( 'COMMIT' );
-			return array( 'state' => 'completed', 'version' => $new_version );
-		} catch ( Throwable $error ) { $wpdb->query( 'ROLLBACK' ); RolePlace_Commands::release_retryable( $command_uuid, $lease, 'suspension_retryable' ); return false; }
+			if ( $connection !== $wpdb->dbh || false === $wpdb->query( 'COMMIT' ) || $connection !== $wpdb->dbh ) {
+				throw new RuntimeException( 'suspension_commit' );
+			}
+			return array( 'state' => 'completed', 'code' => 'suspension.lifted', 'version' => $new_version );
+		} catch ( DomainException $error ) {
+			return self::conflict( $command_uuid, $lease, $error->getMessage() );
+		} catch ( Throwable $error ) {
+			$wpdb->query( 'ROLLBACK' );
+			RolePlace_Commands::release_retryable( $command_uuid, $lease, 'suspension_retryable' );
+			return false;
+		}
+	}
+
+	private static function conflict( string $command_uuid, string $lease, string $code ): array|false {
+		global $wpdb;
+		if ( false === $wpdb->query( 'ROLLBACK' ) || ! RolePlace_Commands::fail_deterministic( $command_uuid, $lease, $code, array( 'code' => $code ) ) ) {
+			return false;
+		}
+		return array( 'state' => 'failed', 'code' => $code );
 	}
 
 	public static function expire_due(): void {
@@ -180,11 +217,5 @@ final class RolePlace_Suspensions {
 
 	private static function post_text( string $key ): string {
 		return isset( $_POST[ $key ] ) && is_string( $_POST[ $key ] ) ? sanitize_textarea_field( wp_unslash( $_POST[ $key ] ) ) : '';
-	}
-
-	private static function redirect_with_result( array|false $result ): void {
-		$status = is_array( $result ) && in_array( $result['state'] ?? '', array( 'completed', 'pending' ), true ) ? (string) $result['state'] : 'failed';
-		wp_safe_redirect( add_query_arg( 'roleplace_result', $status, admin_url( 'admin.php?page=roleplace-suspensions' ) ) );
-		exit;
 	}
 }

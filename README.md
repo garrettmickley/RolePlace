@@ -16,7 +16,7 @@ On your first visit, you see up to 20 visible messages from the past hour. If th
 
 To listen, leave both fields empty and select **Continue**. Each visit or submission replaces the current conversation with the visible messages since your character last looked, including anything someone wrote while you were typing. The page doesn't update automatically. After more than two hours away, you get the same recent glimpse as a newcomer.
 
-Players have no scrollback archive. If a message needs attention, open **Report this message** while it's on screen, choose a reason, and optionally add details for the moderator.
+Players have no scrollback archive. If a message needs attention, open **Report this message** while it's on screen, choose a reason, and optionally add details for the moderator. The confirmation tells you whether your report was received or was already on file. It leaves unread messages alone. Follow **Return to the Place** when you’re ready to read again. If the Place is unavailable, the link takes you to the site homepage.
 
 ### Request a character change
 
@@ -55,6 +55,8 @@ Under **Role.Place → Settings**, you can require new users to acknowledge that
 
 In the **Role.Place** menu, use **Reports** to assign, resolve, or dismiss reports. Use **Archive** to search messages and hide or restore them. In either screen, expand **Full message** to read the entire Action and Dialogue before making a decision. You can use Tab to reach the summary and Enter or Space to toggle it. **Characters** lets moderators rename or retire a character. **Suspensions** lets them suspend a WordPress user from play, set an optional end time in UTC, or lift a suspension.
 
+After an action, check the notice at the top of the moderation screen. If another moderator changed the record, review the current state before acting again. If an action is still processing or its outcome is uncertain, check the record before retrying.
+
 Open **Role.Place → Character Requests** to see the oldest pending requests first. **Assign to me** tells other moderators you are reviewing a request. Any moderator can still decide it. Enter a public reason for the player, optionally add a private moderator note, then choose **Approve** or **Reject**. If another moderator acted first, review the updated queue. If a name is unavailable, the request stays open.
 
 Approving retirement cancels any pending rename. Retiring a character directly through **Characters** cancels both kinds of open requests for that character. The player sees an explanation for each cancellation.
@@ -85,11 +87,7 @@ Several development snapshots share the version number `0.2.0-beta.1`. If your c
 
 Repeat erasure requests can miss new activity, and some database failures may go unreported. Verify the result of any erasure before treating it as complete.
 
-### Other beta limitations
-
-If a Place stays in maintenance after you re-enable the plugin, see the [separate reactivation issue](https://github.com/garrettmickley/RolePlace/issues/1).
-
-Moderation feedback is incomplete, and a report confirmation may link to the site homepage.
+If an older copy stays in maintenance after reactivation, follow the [recovery instructions](#recovering-after-reactivation).
 
 ## Development
 

@@ -26,7 +26,7 @@ For fresh installs, outdated schemas and failed or running migrations, the scrip
 
 ### Moderation regression check
 
-Run `php tools/checks/moderation.php` to render Reports and Archive with fictional messages. It checks compact previews, complete text, escaping, line breaks and moderator permissions. The check examines the generated HTML. Keyboard interaction is part of milestone acceptance.
+Run `php tools/checks/moderation.php` to render Reports and Archive with fictional messages. It checks compact previews, complete text, escaping, line breaks and moderator permissions. It also submits moderation forms and checks notices, conflicting decisions, duplicate commands, transaction failures and the return link after a report. The check examines the generated HTML. Keyboard interaction is part of milestone acceptance.
 
 ### Character request regression check
 
@@ -54,7 +54,7 @@ All items below are deferred until the maintainer approves one combined session.
 - [ ] **#1 Reactivation.** Verify first activation, deactivate and reactivate twice, then check recovery from a stale maintenance status via the dashboard. Confirm disabled writes and failed or locked migrations stay protected.
 - [ ] **#3 Character requests.** Follow the [player and moderator steps](#character-request-acceptance) below.
 - [ ] **#4 Message review.** In **Reports** and **Archive**, use Tab and Enter or Space to expand and collapse **Full message**. Check a long Action, long Dialogue, single-field messages, blank lines, unbroken text and literal markup. Verify the end of each message, the search and moderation controls and denial of access for a player.
-- [ ] **#5 Results and navigation.** Verify moderation feedback and the report confirmation link.
+- [ ] **#5 Results and navigation.** Use a nested Place page. Submit a report twice and check the confirmation, unread position, return link and fallback when the page is unavailable. Check success, pending, conflict and failure notices in Reports, Archive, Characters and Suspensions. Have a second moderator restore a message while its report is open. The first moderator's stale decision must leave the report open and the message visible.
 - [ ] **#2 Privacy.** For privacy acceptance, run `tests/test-privacy.php` in that environment. Check rollback after a rejected update, contention between two connections, a fresh character after erasure and account deletion with writes disabled and then restored. Also verify the administrator sees a retryable error in WordPress and that retained free text remains available for review.
 
 ### Character request acceptance

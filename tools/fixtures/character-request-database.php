@@ -15,8 +15,8 @@ final class Request_Database {
 	public function __construct() {
 		$this->dbh = new PDO( 'sqlite::memory:' );
 		$this->dbh->exec( "
-			CREATE TABLE wp_roleplace_places (id INTEGER PRIMARY KEY);
-			INSERT INTO wp_roleplace_places VALUES (1);
+			CREATE TABLE wp_roleplace_places (id INTEGER PRIMARY KEY, uuid);
+			INSERT INTO wp_roleplace_places VALUES (1, '00000000-0000-4000-8000-900000000001');
 			CREATE TABLE wp_roleplace_messages (id INTEGER PRIMARY KEY, place_id, message_uuid UNIQUE, sequence, character_name,
 				action, dialogue, visibility, visibility_version, hidden_at, hidden_by_user_id, visibility_public_reason,
 				visibility_private_note, updated_at, created_at);
@@ -26,7 +26,9 @@ final class Request_Database {
 				resolution_action, public_reason, private_note, resolved_by_user_id, resolved_at,
 				UNIQUE (reporting_character_id, message_id, open_guard));
 			CREATE TABLE wp_roleplace_user_guards (user_id INTEGER PRIMARY KEY, created_at, updated_at);
-			CREATE TABLE wp_roleplace_suspensions (id INTEGER PRIMARY KEY, user_id, status, expires_at);
+			CREATE TABLE wp_roleplace_suspensions (id INTEGER PRIMARY KEY, suspension_uuid UNIQUE, place_id, user_id,
+				active_user_guard UNIQUE, status, version, public_reason, private_note, starts_at, expires_at, created_by_user_id,
+				created_at, updated_at, resolved_by_user_id, resolved_at);
 			CREATE TABLE wp_roleplace_characters (id INTEGER PRIMARY KEY, uuid, user_id, active_user_id UNIQUE,
 				name, name_key UNIQUE, status, version, updated_at, retired_at);
 			CREATE TABLE wp_roleplace_character_name_history (id INTEGER PRIMARY KEY, character_id, history_version,

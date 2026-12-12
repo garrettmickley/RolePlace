@@ -53,6 +53,24 @@ class RolePlace_Reports_Test extends WP_UnitTestCase {
 		$this->assertSame( 'hidden', $row->message_visibility_at_report );
 	}
 
+	public function test_duplicate_report_and_conflict_after_archive_restore(): void {
+		global $wpdb;
+		$tables = RolePlace_Installer::tables();
+		$place = $wpdb->get_row( "SELECT * FROM `{$tables['places']}` ORDER BY id ASC LIMIT 1" );
+		$token = RolePlace_Reports::delivery_token( $this->message_uuid, $place->uuid, $this->character->uuid, $this->user_id );
+		$key = wp_generate_uuid4();
+		$report = RolePlace_Reports::create( $token, 'spam', 'Test report', $key );
+		$repeat = RolePlace_Reports::create( $token, 'spam', 'Test report', $key );
+		$this->assertSame( 'existing', $repeat['state'] );
+		$this->assertSame( $report['report_uuid'], $repeat['report_uuid'] );
+		wp_set_current_user( $this->moderator_id );
+		RolePlace_Archive::transition_visibility( $this->message_uuid, 'visible', 'Restored', '', wp_generate_uuid4(), 2 );
+		$result = RolePlace_Reports::resolve( $report['report_uuid'], 1, 'hide_message', 'Old decision', '', wp_generate_uuid4(), 2 );
+		$this->assertSame( 'stale_message', $result['code'] );
+		$this->assertSame( 'open', $wpdb->get_var( "SELECT status FROM `{$tables['reports']}`" ) );
+		$this->assertSame( 'visible', $wpdb->get_var( "SELECT visibility FROM `{$tables['messages']}`" ) );
+	}
+
 	public function test_altered_and_cross_user_tokens_are_rejected(): void {
 		global $wpdb;
 		$place = $wpdb->get_row( "SELECT * FROM `" . RolePlace_Installer::tables()['places'] . "` ORDER BY id ASC LIMIT 1" );

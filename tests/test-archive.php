@@ -38,6 +38,19 @@ class RolePlace_Archive_Test extends WP_UnitTestCase {
 		$this->assertCount( 1, RolePlace_Audit::for_command( $command_uuid ) ?: array() );
 	}
 
+	public function test_old_form_cannot_hide_a_restored_message(): void {
+		$command = wp_generate_uuid4();
+		RolePlace_Archive::transition_visibility( $this->message_uuid, 'hidden', 'Review', '', $command, 1 );
+		$repeat = RolePlace_Archive::transition_visibility( $this->message_uuid, 'hidden', 'Review', '', $command, 1 );
+		$this->assertSame( 'completed', $repeat['state'] );
+		$this->assertCount( 1, RolePlace_Audit::for_command( $command ) );
+		RolePlace_Archive::transition_visibility( $this->message_uuid, 'visible', 'Restored', '', wp_generate_uuid4(), 2 );
+		$result = RolePlace_Archive::transition_visibility( $this->message_uuid, 'hidden', 'Old form', '', wp_generate_uuid4(), 1 );
+		$this->assertSame( 'stale_message', $result['code'] );
+		$this->assertSame( 'visible', $this->message()->visibility );
+		$this->assertSame( 3, (int) $this->message()->visibility_version );
+	}
+
 	public function test_archive_search_returns_message_uuid_and_visibility(): void {
 		$rows = RolePlace_Archive::search();
 		$this->assertCount( 1, $rows );

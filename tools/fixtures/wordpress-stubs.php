@@ -51,11 +51,13 @@ function get_option( $name, $default = false ) {
 		'roleplace_install_status' => 'ready',
 		'roleplace_migration_status' => 'complete',
 		'roleplace_beta_writes_enabled' => $GLOBALS['enabled'] ? '1' : '0',
-		'roleplace_place_page_id' => 42,
+		'roleplace_place_page_id' => $GLOBALS['place_page'] ?? 42,
 		default => $default,
 	};
 }
 function get_userdata( $id ) { return (object) array( 'ID' => $id, 'display_name' => 'Host ' . $id ); }
+function get_user_by( $field, $value ) { return 'id' === $field && $value > 0 ? get_userdata( $value ) : false; }
+function wp_salt( $scheme ) { return 'fictional-test-salt'; }
 function wp_get_current_user() { return get_userdata( get_current_user_id() ); }
 function apply_filters( $name, $value, ...$args ) { return $value; }
 function __( $value, ...$args ) { return $value; }
@@ -66,8 +68,10 @@ function esc_textarea( $value ) { return esc_html( $value ); }
 function esc_attr( $value ) { return esc_html( $value ); }
 function esc_attr_e( $value, ...$args ) { echo esc_attr( $value ); }
 function esc_url( $value ) { return esc_html( $value ); }
-function get_permalink( $id = 42 ) { return 42 === $id ? 'https://fiction.invalid/inn/' : false; }
-function get_post_status( $id ) { return 42 === $id ? 'publish' : false; }
+function get_permalink( $id = 42 ) { return 42 === $id ? ( $GLOBALS['place_url'] ?? 'https://fiction.invalid/town/inn/' ) : false; }
+function get_post_type( $id ) { return $GLOBALS['place_type'] ?? 'page'; }
+function wp_validate_redirect( $url, $fallback ) { return str_starts_with( $url, home_url( '/' ) ) ? $url : $fallback; }
+function get_post_status( $id ) { return 42 === $id ? ( $GLOBALS['place_status'] ?? 'publish' ) : false; }
 function wp_login_url( $url ) { return '/login/'; }
 function home_url( $path ) { return 'https://fiction.invalid' . $path; }
 function admin_url( $path ) { return 'https://fiction.invalid/wp-admin/' . $path; }
