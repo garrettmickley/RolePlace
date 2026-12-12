@@ -1,2 +1,30 @@
+# Project notes kept outside the public repository
+/roleplace-full-conversation.md
+/HOME-PAGE.md
+/Private/
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+/auth.json
+/phpunit.xml
+/wp-tests-config.php
+*.local.php
+*.sql
+*.sql.gz
+.DS_Store
+
+# Development dependencies and caches
 /vendor/
+/node_modules/
 /.phpunit.result.cache
+/.phpunit.cache/
+/.phpcs-cache
+/coverage/
+
+# Distribution and backup files
+/dist/
+*.zip
+*.tar.gz
+*.bundle
