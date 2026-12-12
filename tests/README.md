@@ -12,6 +12,12 @@ The script needs Bash, Git, PHP CLI, Node.js and Composer 2. It checks tracked P
 
 GitHub Actions runs the script on PHP 8.1 through 8.5 for pushes and pull requests. It does not install project dependencies, load WordPress or connect to a database. A passing run leaves activation, upgrades, database behavior and browser interactions unverified.
 
+### Reactivation regression check
+
+Run `php tools/checks/reactivation.php` to check the installer and migration classes in isolation. The script simulates WordPress options in memory. It verifies repeated reactivation, recovery during activation and admin initialization, disabled writes and preservation of installation errors.
+
+For fresh installs, outdated schemas and failed or running migrations, the script simulates another process holding the migration lock. It checks that both entry points attempt migration and leave the stored state intact while the lock is held. It does not execute a database upgrade.
+
 ## WordPress integration suite
 
 Run this separately only when you intend to start a WordPress test environment. The suite loads the plugin and runs its activation code. **The tests delete data. Use a dedicated disposable test database.** Never use a database that belongs to a development, staging or production site.

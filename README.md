@@ -31,6 +31,12 @@ You need WordPress 6.8 or later, PHP 8.1 or later, and MySQL or MariaDB with Inn
 
 The site's theme controls the setting. Visitors who are logged out can still see ordinary public page content. The plugin requires a login and permission to participate before it shows conversation.
 
+### Recovering after reactivation
+
+If an earlier reactivation left your Place in maintenance, install the updated code and open the WordPress dashboard once. When the database upgrade is complete, the schema is current and writes are enabled, Role.Place restores the Place automatically. Reload the Place to confirm that players can enter. You don't need to reactivate again or edit the database.
+
+If maintenance continues, check the Role.Place notice in the dashboard for an upgrade error. The recovery step respects disabled writes. Unfinished upgrades still follow the normal migration process.
+
 ### Accounts and registration
 
 Use WordPress to manage accounts. The standard Subscriber, Contributor, Author, Editor, and Administrator roles receive participation access by default. Administrators also receive settings and moderation access.
@@ -47,7 +53,7 @@ Role.Place integrates with the WordPress personal data export and erasure tools.
 
 ### Known beta limitations
 
-Reactivation can leave the Place in maintenance. Repeat erasure requests can miss new activity, and some database failures may go unreported. Verify the result of any erasure before treating it as complete.
+Repeat erasure requests can miss new activity, and some database failures may go unreported. Verify the result of any erasure before treating it as complete.
 
 Player requests for character changes are still being connected to the interface. For now, contact a moderator. Report and archive views can truncate long messages, moderation feedback is incomplete, and a report confirmation may link to the site homepage.
 

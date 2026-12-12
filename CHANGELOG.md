@@ -4,6 +4,7 @@ The dates below come from the project's Git history. The version numbers identif
 
 ## Unreleased
 
+- Fixed [#1](https://github.com/garrettmickley/RolePlace/issues/1). Reactivating a completed installation keeps the Place available. Opening the WordPress dashboard also restores Places left in maintenance by an earlier reactivation when the schema is current and writes are enabled.
 - Updated the setup instructions, design notes and contributor guidance for the beta. Documented the limits of the current moderation and privacy tools.
 - Added automated PHP, JavaScript, Composer and Git checks that run without starting WordPress. The [testing guide](tests/README.md) covers the separate WordPress integration suite.
 
