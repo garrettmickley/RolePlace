@@ -1,0 +1,28 @@
+name: Prepare RolePlace release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Build the tagged version
+        run: bash tools/package.sh "$GITHUB_REF_NAME"
+      - name: Attach the installation ZIP and checksum to a draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          args=(--draft --verify-tag --generate-notes --title "RolePlace $GITHUB_REF_NAME")
+          if [[ "$GITHUB_REF_NAME" == *-beta.* ]]; then
+            args+=(--prerelease)
+          fi
+          gh release create "$GITHUB_REF_NAME" "${args[@]}" dist/roleplace.zip dist/roleplace.zip.sha256

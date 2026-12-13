@@ -6,6 +6,7 @@ final class RolePlace_Plugin {
 	private static ?RolePlace_Coordinator $coordinator = null;
 
 	public static function boot(): void {
+		RolePlace_Updates::register();
 		self::$coordinator = new RolePlace_Coordinator();
 		RolePlace_Settings::register();
 		RolePlace_Registration::register();

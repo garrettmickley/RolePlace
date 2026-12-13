@@ -6,7 +6,7 @@ Imagine a tavern where someone has nailed a map to the wall. You put the map on 
 
 > **Mara** *turns the map upside down and holds it to the light.* “That’s our cellar.”
 
-**Development status.** The source identifies itself as `0.2.0-beta.1`. Use a test site with fictional data while [beta reliability work](ROADMAP.md) is underway. The project has no packaged release yet. The automated checks on GitHub use fictional data in memory and run without WordPress or a database server.
+**Development status.** The source identifies itself as `0.2.0-beta.1`. Use a test site with fictional data while [beta reliability work](ROADMAP.md) is underway. The project has no published release yet. The automated checks on GitHub use fictional data in memory and run without WordPress or a database server.
 
 ## How play works
 
@@ -30,7 +30,7 @@ Check **Open requests** and **Recent outcomes** on the Place page. You can see y
 
 You need WordPress 6.8 or later, PHP 8.1 or later, and MySQL or MariaDB with InnoDB, transactions, and full-text indexing. This beta supports one Place per WordPress site.
 
-1. Copy `roleplace-alpha.php`, `includes/`, and `assets/` from this repository into a single folder under `wp-content/plugins/`. Keep the folder structure intact. Composer is only needed for development.
+1. With an installation ZIP, go to **Plugins → Add New Plugin → Upload Plugin**, select `roleplace.zip` and click **Install Now**. To test from source, copy `roleplace-alpha.php`, `includes/` and `assets/` into `wp-content/plugins/RolePlace_Alpha/`. Keep the folder structure intact. Composer is only needed for development.
 2. Activate **RolePlace Beta** under **Plugins**. The plugin creates its own database tables. Back up the database before upgrading an existing installation.
 3. Create a page in the WordPress block editor. Add the scenery, rules, images, and links with ordinary WordPress blocks.
 4. Insert **RolePlace Conversation** where the writing should appear and **RolePlace Interaction** where players should enter and respond. Save both blocks in the page content itself. You can nest them inside a Group or Columns block. Publish the page.
@@ -38,6 +38,16 @@ You need WordPress 6.8 or later, PHP 8.1 or later, and MySQL or MariaDB with Inn
 6. In **Role.Place → Settings**, select the published **Place page** and save. Visit the page itself while logged in. To try a conversation, use a second account in a separate browser session.
 
 The site's theme controls the setting. Visitors who are logged out can still see ordinary public page content. The plugin requires a login and permission to participate before it shows conversation.
+
+### Getting updates from GitHub
+
+If you installed an older copy without the updater, install a build that includes it once. Back up the files and database first. If the existing folder is `RolePlace_Alpha`, upload the installation ZIP and choose **Replace current with uploaded**. If your folder has another name, replace the plugin files inside that same folder instead. Avoid activating two copies. Several development copies share a version number.
+
+Keep RolePlace active. WordPress checks [GitHub releases](https://github.com/garrettmickley/RolePlace/releases) during its normal plugin update checks. To look sooner, open **Dashboard → Updates → Check again**. Under **Plugins → Installed Plugins**, choose **Update now** when a newer version is available. You can also select **Enable auto-updates** if your site allows it. Beta installations receive newer published betas and stable releases. Once you install a stable release, you receive stable releases only.
+
+Use the attached `roleplace.zip` for manual installs. GitHub's automatic source archives use a different folder. A commit, tag or draft alone does not trigger a WordPress update. Keep Git checkouts current with Git.
+
+The update check sends a request from your web server to GitHub, which can see the server's IP address. RolePlace sends no player data, site address or credentials in that request. If GitHub is unreachable or rate-limits the server, try **Check again** later. WordPress checks the package against GitHub's SHA-256 digest before unpacking it.
 
 ### Recovering after reactivation
 

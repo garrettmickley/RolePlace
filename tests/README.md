@@ -12,6 +12,19 @@ The script needs Bash, Git, PHP CLI with PDO SQLite, Node.js and Composer 2. It 
 
 GitHub Actions runs the script on PHP 8.1 through 8.5 for pushes and pull requests. It does not install project dependencies, load WordPress or connect to a database server. A passing run leaves activation, upgrades, database server behavior and browser interactions unverified.
 
+### GitHub update regression check
+
+Run `php tools/checks/updates.php` for simulated GitHub responses and WordPress upgrader hooks. It checks version ordering, beta and stable eligibility, malformed responses, download verification, compatibility and folder preservation. It makes no network requests.
+
+### GitHub update acceptance
+
+During the approved disposable-site session, record the commit, environment, version, folder and ZIP checksum. Test with fictional data. Use simulated release metadata and a local copy of the candidate before publication. Check actual delivery separately when a newer approved release exists.
+
+1. Install `roleplace.zip` on a fresh site. On another site, replace an older copy once, then activate RolePlace and confirm there is just one installation. Record an existing character, message, settings and the plugin path.
+2. Open **Dashboard → Updates → Check again**. Check equal versions, a newer draft, an unavailable feed and an eligible newer release. Inspect **View details** and the release notes link. A stable copy should skip beta builds.
+3. Try a changed ZIP and an incompatible package. Confirm the original plugin and data remain intact. Use **Update now** with the correct package. Check the installed version, active state, folder, stored data and play. Repeat with a custom folder and a bulk update.
+4. On a separate copy enable WordPress automatic updates, run the scheduled check and confirm the same result. Leave automatic updates off on a control site and confirm it only shows the offer. Repeat with a published GitHub asset when available, including the download redirect and checksum.
+
 ### Privacy erasure regression check
 
 Run `php tools/checks/privacy-erasure.php` for the privacy cases alone. The real eraser, command and audit services run against fictional records in a fresh SQLite in-memory database. A small stand-in for WordPress simulates account lookups, the deletion hook, query failures and a replaced connection. It adapts MySQL syntax, removes locking clauses and represents unsigned owner IDs as text.

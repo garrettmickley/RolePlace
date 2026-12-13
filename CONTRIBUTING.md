@@ -27,3 +27,10 @@ During the private testing phase, the maintainer works directly on the latest `m
 Group WordPress, browser and database checks into a single planned session at each milestone. Wait for the maintainer to approve the session. Use a disposable environment with fictional accounts and record the commit, results and remaining gaps. If a check fails, repeat the affected checks after the fix.
 
 A push to `main` updates the development source. Run the full regression, installation and upgrade checks before distributing a build. Reserve version tags and release archives for verified builds.
+
+### Preparing a WordPress update
+
+1. Increase both the plugin header version and `ROLEPLACE_VERSION` in `roleplace-alpha.php`. Use `0.2.0-beta.2` for the planned first beta or a three-part version like `1.0.0` for a stable release. Update the README and changelog, then commit the candidate.
+2. Run `bash tools/package.sh` from the reviewed commit. This requires Git, Bash, unzip and shasum. It reads only committed files from HEAD and writes `dist/roleplace.zip` and `dist/roleplace.zip.sha256`. Compare two builds and complete the [installation and update checks](tests/README.md#github-update-acceptance).
+3. After acceptance, push a tag matching the version with a leading `v`, such as `v0.2.0-beta.2`. The **Prepare RolePlace release** workflow creates a draft with the ZIP and checksum attached. Beta tags automatically select the prerelease option.
+4. Confirm the five source checks passed for that commit. Compare the draft asset with the tested ZIP, review the release notes and include upgrade instructions and known limitations. Publish the approved draft to offer the update to sites. Keep the asset name `roleplace.zip` and directory `RolePlace_Alpha` unchanged. Use a new version for corrections.

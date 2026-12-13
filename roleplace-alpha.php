@@ -1,6 +1,8 @@
 <?php
 /**
  * Plugin Name: RolePlace Beta
+ * Plugin URI: https://github.com/garrettmickley/RolePlace
+ * Update URI: https://github.com/garrettmickley/RolePlace
  * Description: A small, place-based, semi-synchronous roleplaying community.
  * Version: 0.2.0-beta.1
  * Requires at least: 6.8
@@ -43,6 +45,7 @@ require_once ROLEPLACE_DIR . 'includes/class-roleplace-settings.php';
 require_once ROLEPLACE_DIR . 'includes/class-roleplace-registration.php';
 require_once ROLEPLACE_DIR . 'includes/class-roleplace-coordinator.php';
 require_once ROLEPLACE_DIR . 'includes/class-roleplace-blocks.php';
+require_once ROLEPLACE_DIR . 'includes/class-roleplace-updates.php';
 require_once ROLEPLACE_DIR . 'includes/class-roleplace-plugin.php';
 
 register_activation_hook( __FILE__, array( 'RolePlace_Installer', 'activate' ) );
